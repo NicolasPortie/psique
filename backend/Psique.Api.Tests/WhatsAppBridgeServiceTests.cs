@@ -149,11 +149,12 @@ public sealed class WhatsAppBridgeServiceTests
         Assert.Equal(2, contexto.MensagensWhatsApp.Count());
         Assert.Contains(contexto.MensagensWhatsApp, m => m.Direcao == DirecaoMensagem.Entrada && m.Conteudo!.StartsWith("protegido:"));
         Assert.Contains(contexto.MensagensWhatsApp, m => m.Direcao == DirecaoMensagem.Saida);
-        Assert.Contains(contexto.SessoesBot, s => s.IntencaoAtual == "remarcar_consulta");
+        Assert.Empty(contexto.SessoesBot);
+        Assert.Single(contexto.SolicitacoesAtendimento);
     }
 
     [Fact]
-    public async Task ReceberMensagem_DeveVincularPacientePeloHashDoContato()
+    public async Task ReceberMensagem_NaoValidaIdentidadeApenasPeloHashDoContato()
     {
         await using var contexto = CriarContexto();
         var protecao = new ProtecaoFake();
@@ -213,7 +214,8 @@ public sealed class WhatsAppBridgeServiceTests
 
         Assert.True(resultado.Processado);
         var conversa = Assert.Single(contexto.ConversasWhatsApp);
-        Assert.Equal(pacienteId, conversa.PacienteId);
+        Assert.Null(conversa.PacienteId);
+        Assert.Null(conversa.IdentidadeValidadaEm);
     }
 
     [Fact]
@@ -328,8 +330,9 @@ public sealed class WhatsAppBridgeServiceTests
         var conversa = Assert.Single(contexto.ConversasWhatsApp);
         Assert.Equal(StatusConversaWhatsApp.AtendimentoHumano, conversa.Status);
         Assert.True(conversa.AtendimentoHumanoNecessario);
-        Assert.Equal("O paciente pediu para falar com uma pessoa.", conversa.MotivoAtendimentoHumano);
-        Assert.Contains(contexto.MensagensWhatsApp, m => m.Direcao == DirecaoMensagem.Saida && protecao.Desproteger(m.Conteudo!).Contains("avisar a equipe"));
+        Assert.Null(conversa.MotivoAtendimentoHumano);
+        Assert.Equal(DestinoAtendimento.Psicologo, Assert.Single(contexto.SolicitacoesAtendimento).Destino);
+        Assert.Contains(contexto.MensagensWhatsApp, m => m.Direcao == DirecaoMensagem.Saida && protecao.Desproteger(m.Conteudo!).Contains("acesso reservado"));
         Assert.Contains(contexto.Notificacoes, n => n.Tipo == "whatsapp" && n.UsuarioId == usuarioId);
     }
 
@@ -350,7 +353,7 @@ public sealed class WhatsAppBridgeServiceTests
     }
 
     [Fact]
-    public async Task DuasMensagensIncompreensiveis_DevemPassarParaEquipe()
+    public async Task TextoLivre_GeraPendenciaReservadaSemInterpretacaoOuAvaliacaoAutomatica()
     {
         await using var contexto = CriarContexto();
         var protecao = new ProtecaoFake();
@@ -358,14 +361,15 @@ public sealed class WhatsAppBridgeServiceTests
         var bridge = CriarBridge(contexto, protecao);
 
         await bridge.ReceberEventoAsync(token, Mensagem("evt-1", "bom dia, tudo bem?"), null, null, CancellationToken.None);
-        Assert.Equal(StatusConversaWhatsApp.Aberta, Assert.Single(contexto.ConversasWhatsApp).Status);
-        Assert.Contains(contexto.MensagensWhatsApp, m => m.Direcao == DirecaoMensagem.Saida && protecao.Desproteger(m.Conteudo!).Contains("ATENDENTE"));
+        Assert.Equal(StatusConversaWhatsApp.AtendimentoHumano, Assert.Single(contexto.ConversasWhatsApp).Status);
+        Assert.Contains(contexto.MensagensWhatsApp, m => m.Direcao == DirecaoMensagem.Saida && protecao.Desproteger(m.Conteudo!).Contains("assistente virtual"));
 
         await bridge.ReceberEventoAsync(token, Mensagem("evt-2", "queria saber uma coisa"), null, null, CancellationToken.None);
 
         var conversa = Assert.Single(contexto.ConversasWhatsApp);
         Assert.Equal(StatusConversaWhatsApp.AtendimentoHumano, conversa.Status);
-        Assert.Equal("O assistente não entendeu o pedido.", conversa.MotivoAtendimentoHumano);
+        Assert.Null(conversa.MotivoAtendimentoHumano);
+        Assert.Single(contexto.SolicitacoesAtendimento);
     }
 
     [Fact]
@@ -379,7 +383,8 @@ public sealed class WhatsAppBridgeServiceTests
 
         var conversa = Assert.Single(contexto.ConversasWhatsApp);
         Assert.Equal(StatusConversaWhatsApp.AtendimentoHumano, conversa.Status);
-        Assert.Contains("Paciente não identificado", conversa.MotivoAtendimentoHumano);
+        Assert.Null(conversa.PacienteId);
+        Assert.Null(conversa.MotivoAtendimentoHumano);
     }
 
     [Fact]
@@ -449,8 +454,7 @@ public sealed class WhatsAppBridgeServiceTests
             contexto,
             protecao,
             new AuditoriaCaptura(),
-            new NotificacoesService(contexto, new AutorizacaoContaService(contexto)),
-            new DetectorConteudoSensiveisService());
+            new NotificacoesService(contexto, new AutorizacaoContaService(contexto)));
     }
 
     private static AppDbContext CriarContexto() => new(

@@ -37,6 +37,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ModeloMensagem> ModelosMensagem => Set<ModeloMensagem>();
     public DbSet<ListaEspera> ListaEspera => Set<ListaEspera>();
     public DbSet<IntegracaoWhatsApp> IntegracoesWhatsApp => Set<IntegracaoWhatsApp>();
+    public DbSet<ConfiguracaoAssistente> ConfiguracoesAssistente => Set<ConfiguracaoAssistente>();
+    public DbSet<SolicitacaoAtendimento> SolicitacoesAtendimento => Set<SolicitacaoAtendimento>();
     public DbSet<ConversaWhatsApp> ConversasWhatsApp => Set<ConversaWhatsApp>();
     public DbSet<MensagemWhatsApp> MensagensWhatsApp => Set<MensagemWhatsApp>();
     public DbSet<EventoBridgeWhatsApp> EventosBridgeWhatsApp => Set<EventoBridgeWhatsApp>();
@@ -873,6 +875,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
     private static void ConfigurarWhatsApp(ModelBuilder modelBuilder)
     {
+        ConfigurarEntidadeDaConta<ConfiguracaoAssistente>(modelBuilder);
+        ConfigurarEntidadeDaConta<SolicitacaoAtendimento>(modelBuilder);
+        modelBuilder.Entity<ConfiguracaoAssistente>(e =>
+        {
+            e.ToTable("ConfiguracoesAssistente"); e.HasKey(c => c.Id);
+            e.HasIndex(c => c.ContaPsicologoId).IsUnique();
+        });
+        modelBuilder.Entity<SolicitacaoAtendimento>(e =>
+        {
+            e.ToTable("SolicitacoesAtendimento"); e.HasKey(s => s.Id);
+            e.HasIndex(s => new { s.ContaPsicologoId, s.ConversaWhatsAppId }).IsUnique().HasFilter("[Estado] <> 'Concluido'");
+            e.HasOne(s => s.ConversaWhatsApp).WithMany().HasPrincipalKey(c => new { c.ContaPsicologoId, c.Id }).HasForeignKey(s => new { s.ContaPsicologoId, s.ConversaWhatsAppId }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Usuario>().WithMany().HasPrincipalKey(u => new { u.ContaPsicologoId, u.Id }).HasForeignKey(s => new { s.ContaPsicologoId, s.ResponsavelUsuarioId }).OnDelete(DeleteBehavior.Restrict);
+        });
         ConfigurarEntidadeDaConta<IntegracaoWhatsApp>(modelBuilder);
         ConfigurarEntidadeDaConta<ConversaWhatsApp>(modelBuilder);
         ConfigurarEntidadeDaConta<MensagemWhatsApp>(modelBuilder);
@@ -898,6 +914,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<ConversaWhatsApp>(entity =>
         {
             entity.ToTable("ConversasWhatsApp");
+            entity.Property(c => c.Destino).HasDefaultValue(Shared.Enums.DestinoAtendimento.Psicologo);
+            entity.HasOne<Usuario>().WithMany().HasPrincipalKey(u => new { u.ContaPsicologoId, u.Id }).HasForeignKey(c => new { c.ContaPsicologoId, c.ResponsavelUsuarioId }).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Usuario>().WithMany().HasPrincipalKey(u => new { u.ContaPsicologoId, u.Id }).HasForeignKey(c => new { c.ContaPsicologoId, c.IdentidadeValidadaPorUsuarioId }).OnDelete(DeleteBehavior.Restrict);
             entity.HasKey(conversa => conversa.Id);
 
             entity.Property(conversa => conversa.Telefone).HasMaxLength(500).IsRequired();
@@ -924,6 +943,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<MensagemWhatsApp>(entity =>
         {
             entity.ToTable("MensagensWhatsApp");
+            entity.Property(m => m.Visibilidade).HasDefaultValue(Shared.Enums.VisibilidadeMensagem.OriginalReservado);
+            entity.Property(m => m.FinalidadeSaida).HasDefaultValue(Shared.Enums.FinalidadeSaidaWhatsApp.Legado);
             entity.HasKey(mensagem => mensagem.Id);
 
             entity.Property(mensagem => mensagem.MensagemExternaId).HasMaxLength(180);

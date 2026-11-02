@@ -10,6 +10,9 @@ public class MensagemWhatsApp : EntidadeDaConta
     public string? MensagemExternaId { get; set; }
     public Guid? LembreteId { get; set; }
     public DateTimeOffset? EnvioIniciadoEm { get; set; }
+    public VisibilidadeMensagem Visibilidade { get; set; } = VisibilidadeMensagem.OriginalReservado;
+    public FinalidadeSaidaWhatsApp FinalidadeSaida { get; set; } = FinalidadeSaidaWhatsApp.Legado;
+    public bool EnvioBloqueado { get; set; }
     public DirecaoMensagem Direcao { get; set; }
     public TipoMensagemWhatsApp TipoMensagem { get; set; } = TipoMensagemWhatsApp.Texto;
     public string? Conteudo { get; set; }

@@ -293,3 +293,9 @@ public enum ModoCobranca
     PorSessao = 1,
     Mensal = 2
 }
+
+// Ausência de classificação significa reservado, inclusive no histórico legado.
+public enum VisibilidadeMensagem { OriginalReservado = 0, EventoAdministrativo = 1 }
+public enum FinalidadeSaidaWhatsApp { Legado = 0, Menu = 1, Humana = 2, Recibo = 3, Lembrete = 4 }
+public enum DestinoAtendimento { Psicologo = 0, Recepcao = 1 }
+public enum EstadoSolicitacaoAtendimento { Pendente = 0, Assumido = 1, Concluido = 2 }

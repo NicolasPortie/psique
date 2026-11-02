@@ -69,6 +69,7 @@ public sealed class UsuariosService(
         auditoria.Registrar(contaId, usuarioId, "UsuarioAtualizado", nameof(Usuario), alvo.Id,
             $"Dados de {alvo.NomeCompleto} alterados.", antes, new { alvo.NomeCompleto, alvo.Telefone }, ip, userAgent);
         await dbContext.SaveChangesAsync(ct);
+        await WhatsApp.EncaminhamentoWhatsApp.ReavaliarEquipeAsync(dbContext, contaId, ct);
         return Mapear(alvo);
     }
 
@@ -96,6 +97,7 @@ public sealed class UsuariosService(
             $"{alvo.NomeCompleto} passou a ser {DescreverPerfil(alvo)}.", antes,
             new { alvo.Perfil, PerfilAcesso = perfilAcesso?.Nome }, ip, userAgent);
         await dbContext.SaveChangesAsync(ct);
+        await WhatsApp.EncaminhamentoWhatsApp.ReavaliarEquipeAsync(dbContext, contaId, ct);
         return Mapear(alvo);
     }
 
@@ -132,6 +134,7 @@ public sealed class UsuariosService(
         auditoria.Registrar(contaId, usuarioId, "StatusUsuarioAlterado", nameof(Usuario), alvo.Id,
             $"Acesso de {alvo.NomeCompleto} alterado.", new { Status = anterior }, new { Status = alvo.Status }, ip, userAgent);
         await dbContext.SaveChangesAsync(ct);
+        await WhatsApp.EncaminhamentoWhatsApp.ReavaliarEquipeAsync(dbContext, contaId, ct);
         return Mapear(alvo);
     }
 

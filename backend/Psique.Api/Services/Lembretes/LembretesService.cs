@@ -848,6 +848,7 @@ public sealed class LembretesService(
             ConversaWhatsAppId = conversa.Id,
             LembreteId = lembrete.Id,
             Direcao = DirecaoMensagem.Saida,
+            FinalidadeSaida = FinalidadeSaidaWhatsApp.Lembrete,
             TipoMensagem = TipoMensagemWhatsApp.Texto,
             Conteudo = protecaoDados.Proteger(lembrete.Mensagem ?? string.Empty),
             Status = StatusMensagemWhatsApp.Pendente,

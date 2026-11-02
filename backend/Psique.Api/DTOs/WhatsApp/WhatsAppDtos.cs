@@ -67,7 +67,11 @@ public sealed record ConversaWhatsAppListaResponse(
     bool AtendimentoHumanoNecessario,
     string? MotivoAtendimentoHumano,
     string? PreviaUltimaMensagem,
-    DateTimeOffset CriadoEm);
+    DateTimeOffset CriadoEm,
+    DestinoAtendimento Destino = DestinoAtendimento.Psicologo,
+    Guid? ResponsavelUsuarioId = null,
+    bool IdentidadeValida = false,
+    DateTimeOffset? IdentidadeExpiraEm = null);
 
 public sealed record MensagemWhatsAppResponse(
     Guid Id,
@@ -78,7 +82,8 @@ public sealed record MensagemWhatsAppResponse(
     DateTimeOffset? EnviadaEm,
     DateTimeOffset? RecebidaEm,
     string? ErroEnvio,
-    DateTimeOffset CriadoEm);
+    DateTimeOffset CriadoEm,
+    VisibilidadeMensagem Visibilidade = VisibilidadeMensagem.OriginalReservado);
 
 public sealed record ConversaWhatsAppDetalheResponse(
     Guid Id,
@@ -92,7 +97,11 @@ public sealed record ConversaWhatsAppDetalheResponse(
     bool AtendimentoHumanoNecessario,
     string? MotivoAtendimentoHumano,
     DateTimeOffset CriadoEm,
-    IReadOnlyCollection<MensagemWhatsAppResponse> Mensagens);
+    IReadOnlyCollection<MensagemWhatsAppResponse> Mensagens,
+    DestinoAtendimento Destino = DestinoAtendimento.Psicologo,
+    Guid? ResponsavelUsuarioId = null,
+    bool IdentidadeValida = false,
+    DateTimeOffset? IdentidadeExpiraEm = null);
 
 public sealed class FiltroConversaWhatsAppRequest
 {
@@ -105,6 +114,8 @@ public sealed class FiltroConversaWhatsAppRequest
 
 public sealed class VincularPacienteConversaRequest
 {
+    [Required, StringLength(120)] public string Metodo { get; init; } = "";
+    [Required, StringLength(1000)] public string Evidencia { get; init; } = "";
     public Guid PacienteId { get; init; }
 }
 

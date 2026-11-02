@@ -137,6 +137,60 @@ namespace Psique.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Psique.Api.Models.ConfiguracaoAssistente", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("AtualizadoEm")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("AutoatendimentoAtivo")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ComplementoBoasVindas")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("ContaPsicologoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EquipeRecepcaoIds")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("HorariosRespostaHumana")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IaInterpretacaoAtiva")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("LimiteRequisicoesIa")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Modalidades")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("RecepcaoHumanaAtiva")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("TiposAtendimentoIds")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("ContaPsicologoId", "Id");
+
+                    b.HasIndex("ContaPsicologoId")
+                        .IsUnique();
+
+                    b.ToTable("ConfiguracoesAssistente", (string)null);
+                });
+
             modelBuilder.Entity("Psique.Api.Models.ConfiguracaoAtendimento", b =>
                 {
                     b.Property<Guid>("Id")
@@ -457,8 +511,36 @@ namespace Psique.Api.Data.Migrations
                     b.Property<DateTimeOffset>("CriadoEm")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("Destino")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasDefaultValue("Psicologo");
+
+                    b.Property<string>("EvidenciaValidacaoIdentidade")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("IdentidadeContatosPacienteHash")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("IdentidadeTelefoneHash")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset?>("IdentidadeUltimaAtividadeEm")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("IdentidadeValidadaEm")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("IdentidadeValidadaPorUsuarioId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("IntegracaoWhatsAppId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("MetodoValidacaoIdentidade")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("MotivoAtendimentoHumano")
                         .HasColumnType("nvarchar(max)");
@@ -467,6 +549,9 @@ namespace Psique.Api.Data.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<Guid?>("PacienteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ResponsavelUsuarioId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Status")
@@ -489,7 +574,11 @@ namespace Psique.Api.Data.Migrations
 
                     b.HasIndex("ContaPsicologoId");
 
+                    b.HasIndex("ContaPsicologoId", "IdentidadeValidadaPorUsuarioId");
+
                     b.HasIndex("ContaPsicologoId", "PacienteId");
+
+                    b.HasIndex("ContaPsicologoId", "ResponsavelUsuarioId");
 
                     b.HasIndex("ContaPsicologoId", "IntegracaoWhatsAppId", "TelefoneHash");
 
@@ -1236,11 +1325,21 @@ namespace Psique.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("EnviadaEm")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<bool>("EnvioBloqueado")
+                        .HasColumnType("bit");
+
                     b.Property<DateTimeOffset?>("EnvioIniciadoEm")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<string>("ErroEnvio")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FinalidadeSaida")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasDefaultValue("Legado");
 
                     b.Property<Guid?>("LembreteId")
                         .HasColumnType("uniqueidentifier");
@@ -1264,6 +1363,13 @@ namespace Psique.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Visibilidade")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasDefaultValue("OriginalReservado");
 
                     b.HasKey("Id");
 
@@ -2009,6 +2115,58 @@ namespace Psique.Api.Data.Migrations
                     b.ToTable("SessoesBot", (string)null);
                 });
 
+            modelBuilder.Entity("Psique.Api.Models.SolicitacaoAtendimento", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("AssumidoEm")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("ConcluidoEm")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ContaPsicologoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ConversaWhatsAppId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Destino")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<bool>("DestinoIndisponivel")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<Guid?>("ResponsavelUsuarioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("ContaPsicologoId", "Id");
+
+                    b.HasIndex("ContaPsicologoId");
+
+                    b.HasIndex("ContaPsicologoId", "ConversaWhatsAppId")
+                        .IsUnique()
+                        .HasFilter("[Estado] <> 'Concluido'");
+
+                    b.HasIndex("ContaPsicologoId", "ResponsavelUsuarioId");
+
+                    b.ToTable("SolicitacoesAtendimento", (string)null);
+                });
+
             modelBuilder.Entity("Psique.Api.Models.TipoAtendimento", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2220,6 +2378,17 @@ namespace Psique.Api.Data.Migrations
                     b.Navigation("ContaPsicologo");
                 });
 
+            modelBuilder.Entity("Psique.Api.Models.ConfiguracaoAssistente", b =>
+                {
+                    b.HasOne("Psique.Api.Models.ContaPsicologo", "ContaPsicologo")
+                        .WithMany()
+                        .HasForeignKey("ContaPsicologoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ContaPsicologo");
+                });
+
             modelBuilder.Entity("Psique.Api.Models.ConfiguracaoAtendimento", b =>
                 {
                     b.HasOne("Psique.Api.Models.ContaPsicologo", "ContaPsicologo")
@@ -2299,6 +2468,12 @@ namespace Psique.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Psique.Api.Models.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("ContaPsicologoId", "IdentidadeValidadaPorUsuarioId")
+                        .HasPrincipalKey("ContaPsicologoId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Psique.Api.Models.IntegracaoWhatsApp", "IntegracaoWhatsApp")
                         .WithMany("Conversas")
                         .HasForeignKey("ContaPsicologoId", "IntegracaoWhatsAppId")
@@ -2309,6 +2484,12 @@ namespace Psique.Api.Data.Migrations
                     b.HasOne("Psique.Api.Models.Paciente", "Paciente")
                         .WithMany("ConversasWhatsApp")
                         .HasForeignKey("ContaPsicologoId", "PacienteId")
+                        .HasPrincipalKey("ContaPsicologoId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Psique.Api.Models.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("ContaPsicologoId", "ResponsavelUsuarioId")
                         .HasPrincipalKey("ContaPsicologoId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
@@ -2900,6 +3081,32 @@ namespace Psique.Api.Data.Migrations
                     b.Navigation("ConversaWhatsApp");
 
                     b.Navigation("Paciente");
+                });
+
+            modelBuilder.Entity("Psique.Api.Models.SolicitacaoAtendimento", b =>
+                {
+                    b.HasOne("Psique.Api.Models.ContaPsicologo", "ContaPsicologo")
+                        .WithMany()
+                        .HasForeignKey("ContaPsicologoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Psique.Api.Models.ConversaWhatsApp", "ConversaWhatsApp")
+                        .WithMany()
+                        .HasForeignKey("ContaPsicologoId", "ConversaWhatsAppId")
+                        .HasPrincipalKey("ContaPsicologoId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Psique.Api.Models.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("ContaPsicologoId", "ResponsavelUsuarioId")
+                        .HasPrincipalKey("ContaPsicologoId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ContaPsicologo");
+
+                    b.Navigation("ConversaWhatsApp");
                 });
 
             modelBuilder.Entity("Psique.Api.Models.TipoAtendimento", b =>

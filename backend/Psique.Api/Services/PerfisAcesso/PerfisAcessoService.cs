@@ -72,6 +72,7 @@ public sealed class PerfisAcessoService(
         auditoria.Registrar(contaId, usuarioId, "PerfilAcessoAtualizado", nameof(PerfilAcesso), perfil.Id,
             $"Perfil de acesso \"{perfil.Nome}\" alterado.", antes, new { perfil.Nome, perfil.Permissoes }, ip, userAgent);
         await dbContext.SaveChangesAsync(ct);
+        await WhatsApp.EncaminhamentoWhatsApp.ReavaliarEquipeAsync(dbContext, contaId, ct);
         var pessoas = await dbContext.Usuarios.CountAsync(x => x.PerfilAcessoId == id && x.ContaPsicologoId == contaId, ct);
         return Mapear(perfil, pessoas);
     }

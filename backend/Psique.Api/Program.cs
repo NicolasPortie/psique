@@ -302,6 +302,7 @@ builder.Services.AddHostedService<ProcessadorWhatsAppBackgroundService>();
 builder.Services.AddSingleton<DetectorConteudoSensiveisService>();
 builder.Services.AddScoped<IIntegracaoWhatsAppService, IntegracaoWhatsAppService>();
 builder.Services.AddScoped<IConversasWhatsAppService, ConversasWhatsAppService>();
+builder.Services.AddScoped<ConfiguracaoAssistenteService>();
 builder.Services.AddScoped<IBridgeWhatsAppService, BridgeWhatsAppService>();
 
 var app = builder.Build();

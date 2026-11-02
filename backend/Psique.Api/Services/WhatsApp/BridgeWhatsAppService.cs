@@ -16,8 +16,7 @@ public sealed partial class BridgeWhatsAppService(
     AppDbContext dbContext,
     IProtecaoDadosService protecao,
     IAuditoriaService auditoria,
-    INotificacoesService notificacoes,
-    DetectorConteudoSensiveisService detectorSensiveis) : IBridgeWhatsAppService
+    INotificacoesService notificacoes) : IBridgeWhatsAppService
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = false };
 
@@ -168,7 +167,8 @@ public sealed partial class BridgeWhatsAppService(
         }
 
         var telefoneHash = Data.Cifra.CifraDeColuna.HashTelefone(telefone);
-        var conversa = await dbContext.ConversasWhatsApp
+        await using var travaContato = await Shared.Concorrencia.TravaOperacao.AdquirirAsync(dbContext, $"entrada-whatsapp:{integracao.Id:N}:{telefoneHash}", cancellationToken);
+        var conversa = await dbContext.ConversasWhatsApp.Include(c => c.Paciente).ThenInclude(p => p!.Contatos)
             .FirstOrDefaultAsync(
                 item => item.ContaPsicologoId == integracao.ContaPsicologoId &&
                         item.IntegracaoWhatsAppId == integracao.Id &&
@@ -179,13 +179,13 @@ public sealed partial class BridgeWhatsAppService(
 
         if (conversa is null)
         {
-            var paciente = await TentarIdentificarPacienteAsync(integracao.ContaPsicologoId, telefone, cancellationToken);
+
             conversa = new ConversaWhatsApp
             {
                 Id = Guid.NewGuid(),
                 ContaPsicologoId = integracao.ContaPsicologoId,
                 IntegracaoWhatsAppId = integracao.Id,
-                PacienteId = paciente?.Id,
+
                 Telefone = telefone,
                 NomeContato = string.IsNullOrWhiteSpace(request.NomeContato) ? null : request.NomeContato.Trim(),
                 Status = StatusConversaWhatsApp.Aberta,
@@ -194,15 +194,9 @@ public sealed partial class BridgeWhatsAppService(
             dbContext.ConversasWhatsApp.Add(conversa);
         }
 
-        var conteudoBruto = request.Conteudo?.Trim();
-        var sensivel = detectorSensiveis.RequerAtendimentoHumano(conteudoBruto, out var motivoSensivel);
-        if (sensivel)
-        {
-            conversa.AtendimentoHumanoNecessario = true;
-            conversa.MotivoAtendimentoHumano = motivoSensivel;
-            conversa.Status = StatusConversaWhatsApp.AtendimentoHumano;
-        }
-
+        await using var travaConversa = await Shared.Concorrencia.TravaOperacao.AdquirirAsync(dbContext, $"conversa-whatsapp:{conversa.Id:N}", cancellationToken);
+        if (dbContext.Entry(conversa).State != EntityState.Added) await dbContext.Entry(conversa).ReloadAsync(cancellationToken);
+        var conteudoBruto = request.Conteudo;
         var mensagem = new MensagemWhatsApp
         {
             Id = Guid.NewGuid(),
@@ -221,56 +215,21 @@ public sealed partial class BridgeWhatsAppService(
         conversa.UltimaMensagemEm = DateTimeOffset.UtcNow;
         conversa.AtualizadoEm = DateTimeOffset.UtcNow;
 
-        if (sensivel)
+        IdentidadeConversaWhatsApp.RegistrarAtividade(conversa);
+        // Corte conservador: o motor legado não recebe mais originais livres nem identidade por telefone.
+        // Ticket 02 substituirá esta entrada por eventos administrativos normalizados.
+        if (conversa.ResponsavelUsuarioId is null)
         {
-            RegistrarRespostaBot(integracao.ContaPsicologoId, conversa, RespostaConteudoSensivel);
-            await NotificarEquipeAsync(
-                integracao.ContaPsicologoId,
-                "Paciente precisa de atenção",
-                "Uma mensagem pode ser sensível. Abra a conversa e responda assim que possível.",
-                cancellationToken);
-            RegistrarEncaminhamentoHumano(integracao.ContaPsicologoId, conversa, motivoSensivel ?? "A mensagem pode tratar de um assunto delicado.");
+            var pendente = await dbContext.SolicitacoesAtendimento.AnyAsync(s => s.ContaPsicologoId == integracao.ContaPsicologoId && s.ConversaWhatsAppId == conversa.Id && s.Estado != EstadoSolicitacaoAtendimento.Concluido, cancellationToken);
+            if (!pendente)
+            {
+                await EncaminhamentoWhatsApp.RegistrarAsync(dbContext, conversa, DestinoAtendimento.Psicologo, cancellationToken);
+                RegistrarRespostaBot(integracao.ContaPsicologoId, conversa,
+                    ConfiguracaoAssistenteService.ApresentacaoObrigatoria + " Sua mensagem foi registrada em acesso reservado ao psicólogo, sem garantia de resposta imediata.");
+            }
         }
 
-        // Sessão bot administrativa (executa regras de agenda/consulta, sem fluxo clínico).
-        if (!sensivel && conversa.Status == StatusConversaWhatsApp.Aberta)
-        {
-            var intencao = DetectarIntencaoAdministrativa(conteudoBruto);
-            if (intencao == IntencaoFalarComHumano)
-            {
-                await EncaminharParaHumanoAsync(integracao.ContaPsicologoId, conversa, MotivoPedidoDoPaciente, RespostaPedidoHumano, cancellationToken);
-                return conversa.Id;
-            }
-
-            var sessao = await dbContext.SessoesBot.FirstOrDefaultAsync(
-                item => item.ContaPsicologoId == integracao.ContaPsicologoId &&
-                        item.ConversaWhatsAppId == conversa.Id &&
-                        item.Status == StatusSessaoBot.Aberta,
-                cancellationToken);
-            if (sessao is null)
-            {
-                dbContext.SessoesBot.Add(new SessaoBot
-                {
-                    Id = Guid.NewGuid(),
-                    ContaPsicologoId = integracao.ContaPsicologoId,
-                    ConversaWhatsAppId = conversa.Id,
-                    PacienteId = conversa.PacienteId,
-                    IntencaoAtual = intencao,
-                    EtapaAtual = intencao,
-                    Status = StatusSessaoBot.Aberta,
-                    ExpiraEm = DateTimeOffset.UtcNow.AddHours(2),
-                    CriadoEm = DateTimeOffset.UtcNow
-                });
-            }
-            else
-            {
-                sessao.IntencaoAtual = intencao;
-                sessao.AtualizadoEm = DateTimeOffset.UtcNow;
-            }
-
-            await ExecutarAcaoBotAsync(integracao, conversa, conteudoBruto, intencao, cancellationToken);
-        }
-
+        await dbContext.SaveChangesAsync(cancellationToken);
         return conversa.Id;
     }
 

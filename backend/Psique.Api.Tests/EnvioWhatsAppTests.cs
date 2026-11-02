@@ -112,7 +112,7 @@ public sealed class EnvioWhatsAppTests(BancoIntegridadeRelacional banco) : IClas
         var mensagem = new MensagemWhatsApp
         {
             Id = Guid.NewGuid(), ContaPsicologoId = conta.Id, ConversaWhatsAppId = conversa.Id,
-            ConversaWhatsApp = conversa, Direcao = DirecaoMensagem.Saida, Conteudo = "Lembrete administrativo de teste"
+            ConversaWhatsApp = conversa, Direcao = DirecaoMensagem.Saida, FinalidadeSaida = FinalidadeSaidaWhatsApp.Lembrete, Conteudo = "Lembrete administrativo de teste"
         };
         db.Add(mensagem);
         await db.SaveChangesAsync();

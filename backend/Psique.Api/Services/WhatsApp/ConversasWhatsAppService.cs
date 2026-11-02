@@ -22,14 +22,20 @@ public sealed partial class ConversasWhatsAppService(
         FiltroConversaWhatsAppRequest filtro,
         CancellationToken cancellationToken)
     {
-        await autorizacao.ObterUsuarioAtivoAsync(usuarioId, contaId, cancellationToken);
+        var usuario = await AutorizarAsync(usuarioId, contaId, cancellationToken);
         var (pagina, tamanhoPagina) = ParametrosPaginacao.Normalizar(filtro.Pagina, filtro.TamanhoPagina);
 
         var consulta = dbContext.ConversasWhatsApp.AsNoTracking()
-            .Include(item => item.Paciente)
+            .Include(item => item.Paciente).ThenInclude(paciente => paciente!.Contatos)
             .Include(item => item.Mensagens)
             .Where(item => item.ContaPsicologoId == contaId);
 
+        if (usuario.Perfil != PerfilUsuario.Psicologo)
+        {
+            var configuracao = await dbContext.ConfiguracoesAssistente.AsNoTracking().SingleOrDefaultAsync(c => c.ContaPsicologoId == contaId, cancellationToken);
+            var elegivel = configuracao?.RecepcaoHumanaAtiva == true && ConfiguracaoAssistenteService.Ids(configuracao.EquipeRecepcaoIds).Contains(usuarioId);
+            consulta = consulta.Where(c => elegivel && c.Destino == DestinoAtendimento.Recepcao);
+        }
         if (filtro.Status is not null)
             consulta = consulta.Where(item => item.Status == filtro.Status);
         if (filtro.AtendimentoHumanoNecessario is not null)
@@ -54,8 +60,9 @@ public sealed partial class ConversasWhatsAppService(
         Guid id,
         CancellationToken cancellationToken)
     {
-        await autorizacao.ObterUsuarioAtivoAsync(usuarioId, contaId, cancellationToken);
+        await AutorizarAsync(usuarioId, contaId, cancellationToken);
         var conversa = await CarregarDetalheAsync(contaId, id, cancellationToken);
+        await AutorizarDestinoAsync(usuarioId, contaId, conversa, cancellationToken);
         return MapearDetalhe(conversa);
     }
 
@@ -68,18 +75,28 @@ public sealed partial class ConversasWhatsAppService(
         string? userAgent,
         CancellationToken cancellationToken)
     {
-        await autorizacao.ObterUsuarioAtivoAsync(usuarioId, contaId, cancellationToken);
+        await AutorizarAsync(usuarioId, contaId, cancellationToken, somentePsicologo: true);
+        await using var trava = await Shared.Concorrencia.TravaOperacao.AdquirirAsync(dbContext, $"conversa-whatsapp:{id:N}", cancellationToken);
         var conversa = await dbContext.ConversasWhatsApp
-            .Include(item => item.Paciente)
+            .Include(item => item.Paciente).ThenInclude(paciente => paciente!.Contatos)
             .SingleOrDefaultAsync(item => item.Id == id && item.ContaPsicologoId == contaId, cancellationToken)
             ?? throw new RegraNegocioException("Conversa não encontrada.", StatusCodes.Status404NotFound);
+        await AutorizarDestinoAsync(usuarioId, contaId, conversa, cancellationToken);
 
-        var paciente = await dbContext.Pacientes.SingleOrDefaultAsync(
+        var paciente = await dbContext.Pacientes.Include(p => p.Contatos).SingleOrDefaultAsync(
             item => item.Id == request.PacienteId &&
                     item.ContaPsicologoId == contaId &&
                     item.Status == StatusPaciente.Ativo,
             cancellationToken) ?? throw new RegraNegocioException("Paciente ativo não encontrado.", StatusCodes.Status404NotFound);
 
+        if (string.IsNullOrWhiteSpace(request.Metodo) || string.IsNullOrWhiteSpace(request.Evidencia) || request.Metodo.Length > 120 || request.Evidencia.Length > 1000)
+            throw new RegraNegocioException("Informe o método e a evidência da validação de identidade.");
+        conversa.IdentidadeValidadaEm = conversa.IdentidadeUltimaAtividadeEm = DateTimeOffset.UtcNow;
+        conversa.IdentidadeValidadaPorUsuarioId = usuarioId;
+        conversa.IdentidadeContatosPacienteHash = IdentidadeConversaWhatsApp.HashContatos(paciente);
+        conversa.IdentidadeTelefoneHash = Data.Cifra.CifraDeColuna.HashTelefone(conversa.Telefone);
+        conversa.MetodoValidacaoIdentidade = request.Metodo.Trim();
+        conversa.EvidenciaValidacaoIdentidade = request.Evidencia.Trim();
         conversa.PacienteId = paciente.Id;
         conversa.AtualizadoEm = DateTimeOffset.UtcNow;
         auditoria.Registrar(
@@ -90,7 +107,7 @@ public sealed partial class ConversasWhatsAppService(
             conversa.Id,
             "Paciente vinculado à conversa WhatsApp.",
             null,
-            new { paciente.Id, paciente.NomeCompleto },
+            new { paciente.Id },
             ip,
             userAgent);
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -109,14 +126,20 @@ public sealed partial class ConversasWhatsAppService(
         string? userAgent,
         CancellationToken cancellationToken)
     {
-        await autorizacao.ObterUsuarioAtivoAsync(usuarioId, contaId, cancellationToken);
+        await AutorizarAsync(usuarioId, contaId, cancellationToken);
+        await using var trava = await Shared.Concorrencia.TravaOperacao.AdquirirAsync(dbContext, $"conversa-whatsapp:{id:N}", cancellationToken);
         var conversa = await dbContext.ConversasWhatsApp
             .SingleOrDefaultAsync(item => item.Id == id && item.ContaPsicologoId == contaId, cancellationToken)
             ?? throw new RegraNegocioException("Conversa não encontrada.", StatusCodes.Status404NotFound);
+        await AutorizarDestinoAsync(usuarioId, contaId, conversa, cancellationToken);
 
         if (conversa.Status is StatusConversaWhatsApp.Finalizada or StatusConversaWhatsApp.Bloqueada)
             throw new RegraNegocioException("Esta conversa já foi encerrada.");
 
+        if (conversa.ResponsavelUsuarioId is { } responsavel && responsavel != usuarioId)
+            throw new RegraNegocioException("Outra pessoa já assumiu esta solicitação.", StatusCodes.Status409Conflict);
+        conversa.ResponsavelUsuarioId = usuarioId;
+        await AssumirPendenciasAsync(contaId, conversa, usuarioId, cancellationToken);
         conversa.Status = StatusConversaWhatsApp.AtendimentoHumano;
         conversa.AtendimentoHumanoNecessario = true;
         conversa.MotivoAtendimentoHumano = string.IsNullOrWhiteSpace(request.Motivo)
@@ -143,7 +166,7 @@ public sealed partial class ConversasWhatsAppService(
             conversa.Id,
             "Conversa assumida pela equipe.",
             null,
-            new { conversa.Status, conversa.MotivoAtendimentoHumano },
+            new { conversa.Status },
             ip,
             userAgent);
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -159,14 +182,17 @@ public sealed partial class ConversasWhatsAppService(
         string? userAgent,
         CancellationToken cancellationToken)
     {
-        await autorizacao.ObterUsuarioAtivoAsync(usuarioId, contaId, cancellationToken);
+        await AutorizarAsync(usuarioId, contaId, cancellationToken);
+        await using var trava = await Shared.Concorrencia.TravaOperacao.AdquirirAsync(dbContext, $"conversa-whatsapp:{id:N}", cancellationToken);
         var conversa = await dbContext.ConversasWhatsApp
             .SingleOrDefaultAsync(item => item.Id == id && item.ContaPsicologoId == contaId, cancellationToken)
             ?? throw new RegraNegocioException("Conversa não encontrada.", StatusCodes.Status404NotFound);
+        await AutorizarDestinoAsync(usuarioId, contaId, conversa, cancellationToken);
 
         if (conversa.Status != StatusConversaWhatsApp.AtendimentoHumano)
             throw new RegraNegocioException("Esta conversa não está com a equipe.");
 
+        await ConcluirPendenciasAsync(contaId, conversa, cancellationToken);
         conversa.Status = StatusConversaWhatsApp.Aberta;
         conversa.AtendimentoHumanoNecessario = false;
         conversa.MotivoAtendimentoHumano = null;
@@ -196,13 +222,15 @@ public sealed partial class ConversasWhatsAppService(
         string? userAgent,
         CancellationToken cancellationToken)
     {
-        await autorizacao.ObterUsuarioAtivoAsync(usuarioId, contaId, cancellationToken);
+        await AutorizarAsync(usuarioId, contaId, cancellationToken);
         if (status is not (StatusConversaWhatsApp.Finalizada or StatusConversaWhatsApp.Bloqueada or StatusConversaWhatsApp.Aberta))
             throw new RegraNegocioException("Transição de status da conversa inválida.");
 
+        await using var trava = await Shared.Concorrencia.TravaOperacao.AdquirirAsync(dbContext, $"conversa-whatsapp:{id:N}", cancellationToken);
         var conversa = await dbContext.ConversasWhatsApp
             .SingleOrDefaultAsync(item => item.Id == id && item.ContaPsicologoId == contaId, cancellationToken)
             ?? throw new RegraNegocioException("Conversa não encontrada.", StatusCodes.Status404NotFound);
+        await AutorizarDestinoAsync(usuarioId, contaId, conversa, cancellationToken);
 
         var anterior = conversa.Status;
         conversa.Status = status;
@@ -214,6 +242,7 @@ public sealed partial class ConversasWhatsAppService(
         }
         if (status is StatusConversaWhatsApp.Finalizada or StatusConversaWhatsApp.Bloqueada)
         {
+            await ConcluirPendenciasAsync(contaId, conversa, cancellationToken);
             var sessoes = await dbContext.SessoesBot
                 .Where(item => item.ContaPsicologoId == contaId &&
                                item.ConversaWhatsAppId == id &&
@@ -250,15 +279,23 @@ public sealed partial class ConversasWhatsAppService(
         string? userAgent,
         CancellationToken cancellationToken)
     {
-        await autorizacao.ObterUsuarioAtivoAsync(usuarioId, contaId, cancellationToken);
+        await AutorizarAsync(usuarioId, contaId, cancellationToken, somentePsicologo: true);
+        await using var trava = await Shared.Concorrencia.TravaOperacao.AdquirirAsync(dbContext, $"conversa-whatsapp:{conversaId:N}", cancellationToken);
         var conversa = await dbContext.ConversasWhatsApp
             .Include(item => item.IntegracaoWhatsApp)
             .SingleOrDefaultAsync(item => item.Id == conversaId && item.ContaPsicologoId == contaId, cancellationToken)
             ?? throw new RegraNegocioException("Conversa não encontrada.", StatusCodes.Status404NotFound);
+        await AutorizarDestinoAsync(usuarioId, contaId, conversa, cancellationToken);
 
         if (conversa.Status is StatusConversaWhatsApp.Finalizada or StatusConversaWhatsApp.Bloqueada)
             throw new RegraNegocioException("Não é possível enviar mensagem em conversa encerrada.");
 
+        if (conversa.ResponsavelUsuarioId is { } responsavel && responsavel != usuarioId)
+            throw new RegraNegocioException("Outra pessoa já assumiu esta solicitação.", StatusCodes.Status409Conflict);
+        if (request.Conteudo is null || request.Conteudo.Length > 4000)
+            throw new RegraNegocioException("Informe uma mensagem com até 4.000 caracteres.");
+        conversa.ResponsavelUsuarioId = usuarioId;
+        await AssumirPendenciasAsync(contaId, conversa, usuarioId, cancellationToken);
         var conteudo = request.Conteudo.Trim();
         if (conteudo.Length == 0)
             throw new RegraNegocioException("Informe o conteúdo da mensagem administrativa.");
@@ -271,6 +308,7 @@ public sealed partial class ConversasWhatsAppService(
             Direcao = DirecaoMensagem.Saida,
             TipoMensagem = TipoMensagemWhatsApp.Texto,
             Conteudo = protecao.Proteger(conteudo),
+            FinalidadeSaida = FinalidadeSaidaWhatsApp.Humana,
             Status = StatusMensagemWhatsApp.Pendente,
             CriadoEm = DateTimeOffset.UtcNow
         };
@@ -322,7 +360,7 @@ public sealed partial class ConversasWhatsAppService(
     private async Task<ConversaWhatsApp> CarregarDetalheAsync(Guid contaId, Guid id, CancellationToken cancellationToken)
     {
         return await dbContext.ConversasWhatsApp.AsNoTracking()
-                   .Include(item => item.Paciente)
+                   .Include(item => item.Paciente).ThenInclude(paciente => paciente!.Contatos)
                    .Include(item => item.Mensagens.OrderBy(m => m.CriadoEm))
                    .SingleOrDefaultAsync(item => item.Id == id && item.ContaPsicologoId == contaId, cancellationToken)
                ?? throw new RegraNegocioException("Conversa não encontrada.", StatusCodes.Status404NotFound);
@@ -330,7 +368,7 @@ public sealed partial class ConversasWhatsAppService(
 
     private ConversaWhatsAppListaResponse MapearLista(ConversaWhatsApp item)
     {
-        var ultima = item.Mensagens.OrderByDescending(m => m.CriadoEm).FirstOrDefault();
+        var ultima = item.Mensagens.Where(m => m.Visibilidade == VisibilidadeMensagem.EventoAdministrativo).OrderByDescending(m => m.CriadoEm).FirstOrDefault();
         string? previa = null;
         if (ultima?.Conteudo is not null)
         {
@@ -348,21 +386,25 @@ public sealed partial class ConversasWhatsAppService(
         return new ConversaWhatsAppListaResponse(
             item.Id,
             item.IntegracaoWhatsAppId,
-            item.PacienteId,
-            item.Paciente?.NomeCompleto,
+            IdentidadeConversaWhatsApp.Valida(item) && item.Paciente?.Status == StatusPaciente.Ativo ? item.PacienteId : null,
+            IdentidadeConversaWhatsApp.Valida(item) && item.Paciente?.Status == StatusPaciente.Ativo ? item.Paciente?.NomeCompleto : null,
             MascararTelefone(item.Telefone),
-            item.NomeContato,
+            null,
             item.Status,
             item.UltimaMensagemEm,
             item.AtendimentoHumanoNecessario,
-            item.MotivoAtendimentoHumano,
+            null,
             previa,
-            item.CriadoEm);
+            item.CriadoEm,
+            item.Destino,
+            item.ResponsavelUsuarioId,
+            IdentidadeConversaWhatsApp.Valida(item),
+            IdentidadeConversaWhatsApp.Valida(item) ? item.IdentidadeUltimaAtividadeEm?.AddMinutes(30) : null);
     }
 
     private ConversaWhatsAppDetalheResponse MapearDetalhe(ConversaWhatsApp item)
     {
-        var mensagens = item.Mensagens
+        var mensagens = item.Mensagens.Where(m => m.Visibilidade == VisibilidadeMensagem.EventoAdministrativo)
             .OrderBy(m => m.CriadoEm)
             .Select(m =>
             {
@@ -381,24 +423,29 @@ public sealed partial class ConversasWhatsAppService(
                     m.Status,
                     m.EnviadaEm,
                     m.RecebidaEm,
-                    m.ErroEnvio,
-                    m.CriadoEm);
+                    null,
+                    m.CriadoEm,
+                    m.Visibilidade);
             })
             .ToArray();
 
         return new ConversaWhatsAppDetalheResponse(
             item.Id,
             item.IntegracaoWhatsAppId,
-            item.PacienteId,
-            item.Paciente?.NomeCompleto,
+            IdentidadeConversaWhatsApp.Valida(item) && item.Paciente?.Status == StatusPaciente.Ativo ? item.PacienteId : null,
+            IdentidadeConversaWhatsApp.Valida(item) && item.Paciente?.Status == StatusPaciente.Ativo ? item.Paciente?.NomeCompleto : null,
             MascararTelefone(item.Telefone),
-            item.NomeContato,
+            null,
             item.Status,
             item.UltimaMensagemEm,
             item.AtendimentoHumanoNecessario,
-            item.MotivoAtendimentoHumano,
+            null,
             item.CriadoEm,
-            mensagens);
+            mensagens,
+            item.Destino,
+            item.ResponsavelUsuarioId,
+            IdentidadeConversaWhatsApp.Valida(item),
+            IdentidadeConversaWhatsApp.Valida(item) ? item.IdentidadeUltimaAtividadeEm?.AddMinutes(30) : null);
     }
 
     private static string MascararTelefone(string telefone)

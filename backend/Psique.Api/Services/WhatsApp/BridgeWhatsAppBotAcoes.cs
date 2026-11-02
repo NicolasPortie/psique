@@ -93,6 +93,7 @@ public sealed partial class BridgeWhatsAppService
             ContaPsicologoId = contaId,
             ConversaWhatsAppId = conversa.Id,
             Direcao = DirecaoMensagem.Saida,
+            FinalidadeSaida = FinalidadeSaidaWhatsApp.Menu,
             TipoMensagem = TipoMensagemWhatsApp.Texto,
             Conteudo = protecao.Proteger(resposta),
             Status = StatusMensagemWhatsApp.Pendente,

@@ -13,7 +13,7 @@ public sealed class EnvioWhatsAppService(AppDbContext db, EvolutionApiClient tra
     {
         var ids = await db.MensagensWhatsApp.AsNoTracking()
             .Where(m => m.Direcao == DirecaoMensagem.Saida && m.Status == StatusMensagemWhatsApp.Pendente &&
-                        m.EnvioIniciadoEm == null && m.MensagemExternaId == null &&
+                        m.EnvioIniciadoEm == null && m.MensagemExternaId == null && !m.EnvioBloqueado && m.FinalidadeSaida != FinalidadeSaidaWhatsApp.Legado &&
                         m.ContaPsicologo.Status == StatusContaPsicologo.Ativa &&
                         m.ConversaWhatsApp.IntegracaoWhatsApp.Ativo &&
                         m.ConversaWhatsApp.IntegracaoWhatsApp.Status == StatusIntegracao.Ativa)
@@ -29,14 +29,22 @@ public sealed class EnvioWhatsAppService(AppDbContext db, EvolutionApiClient tra
         var mensagem = await db.MensagensWhatsApp.Include(m => m.ConversaWhatsApp).ThenInclude(c => c.IntegracaoWhatsApp)
             .SingleOrDefaultAsync(m => m.Id == id, ct);
         if (mensagem is null) return;
+        await using var travaConversa = await TravaOperacao.AdquirirAsync(db, $"conversa-whatsapp:{mensagem.ConversaWhatsAppId:N}", ct);
         await db.Entry(mensagem).ReloadAsync(ct);
-        if (mensagem.EnvioIniciadoEm is not null || mensagem.Status != StatusMensagemWhatsApp.Pendente || mensagem.MensagemExternaId is not null) return;
+        if (mensagem.EnvioBloqueado || mensagem.FinalidadeSaida == FinalidadeSaidaWhatsApp.Legado || mensagem.EnvioIniciadoEm is not null || mensagem.Status != StatusMensagemWhatsApp.Pendente || mensagem.MensagemExternaId is not null) return;
         var conversa = mensagem.ConversaWhatsApp;
         await db.Entry(conversa).ReloadAsync(ct);
         var integracao = conversa.IntegracaoWhatsApp;
         await db.Entry(integracao).ReloadAsync(ct);
         var ativa = await db.ContasPsicologo.AsNoTracking().AnyAsync(c => c.Id == mensagem.ContaPsicologoId && c.Status == StatusContaPsicologo.Ativa, ct);
         if (!ativa || !integracao.Ativo || integracao.Status != StatusIntegracao.Ativa) return;
+
+        if (mensagem.FinalidadeSaida == FinalidadeSaidaWhatsApp.Menu && conversa.ResponsavelUsuarioId is not null)
+        {
+            mensagem.EnvioBloqueado = true;
+            await db.SaveChangesAsync(ct);
+            return;
+        }
 
         // A trava do lembrete também coordena o cancelamento manual com a entrega.
         await using var travaLembrete = mensagem.LembreteId is { } lembreteId
