@@ -77,6 +77,11 @@ public sealed class WhatsAppConversasController(IConversasWhatsAppService conver
         Ok(RespostaApi<MensagemWhatsAppResponse>.ComSucesso(
             await conversasService.EnviarMensagemAdministrativaAsync(ObterUsuarioId(), ObterContaPsicologoId(), id, request, Ip(), Ua(), cancellationToken)));
 
+    [Authorize(Policy = Politicas.Conversas)]
+    [HttpPost("{id:guid}/resposta-administrativa")]
+    public async Task<IActionResult> ResponderAdministrativamente(Guid id, ResponderAdministrativamenteRequest request, CancellationToken ct) =>
+        Ok(RespostaApi<MensagemWhatsAppResponse>.ComSucesso(await conversasService.ResponderAdministrativamenteAsync(ObterUsuarioId(), ObterContaPsicologoId(), id, request, Ip(), Ua(), ct)));
+
     private string? Ip() => HttpContext.Connection.RemoteIpAddress?.ToString();
     private string? Ua() => Request.Headers.UserAgent.ToString();
 }

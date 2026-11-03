@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Psique.Api.Tests;
 
-public sealed class WhatsAppBridgeServiceTests
+public sealed partial class WhatsAppBridgeServiceTests
 {
     [Theory]
     [InlineData("mensagem.entregue")]
@@ -149,7 +149,7 @@ public sealed class WhatsAppBridgeServiceTests
         Assert.Equal(2, contexto.MensagensWhatsApp.Count());
         Assert.Contains(contexto.MensagensWhatsApp, m => m.Direcao == DirecaoMensagem.Entrada && m.Conteudo!.StartsWith("protegido:"));
         Assert.Contains(contexto.MensagensWhatsApp, m => m.Direcao == DirecaoMensagem.Saida);
-        Assert.Empty(contexto.SessoesBot);
+        Assert.Single(contexto.SessoesBot);
         Assert.Single(contexto.SolicitacoesAtendimento);
     }
 
@@ -469,7 +469,7 @@ public sealed class WhatsAppBridgeServiceTests
             valorProtegido.StartsWith("protegido:", StringComparison.Ordinal)
                 ? valorProtegido["protegido:".Length..]
                 : valorProtegido;
-        public string HashDeterministico(string valor) => $"hash:{valor}";
+        public string HashDeterministico(string valor) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(valor)));
         public string HashToken(string token) => $"tokenhash:{token}";
         public string GerarTokenSeguro() => "token";
     }

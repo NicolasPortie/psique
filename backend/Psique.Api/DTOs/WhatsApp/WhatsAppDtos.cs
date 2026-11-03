@@ -145,6 +145,11 @@ public sealed class ReceberEventoBridgeRequest
     [StringLength(180)]
     public string? NomeContato { get; init; }
 
+    public TipoMensagemWhatsApp TipoMensagem { get; init; } = TipoMensagemWhatsApp.Texto;
+    [StringLength(150)] public string? MimeTipoAnexo { get; init; }
+    [StringLength(255)] public string? NomeArquivoAnexo { get; init; }
+    public long? TamanhoAnexo { get; init; }
+
     [StringLength(4000)]
     public string? Conteudo { get; init; }
 

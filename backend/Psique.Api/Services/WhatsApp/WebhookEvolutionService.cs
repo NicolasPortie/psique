@@ -44,14 +44,27 @@ public sealed class WebhookEvolutionService(AppDbContext db, IProtecaoDadosServi
             if (string.IsNullOrWhiteSpace(id) || id.Length > 120) continue;
             string? tipo;
             string? texto = null;
+            var tipoMensagem = TipoMensagemWhatsApp.Texto;
+            string? mime = null; string? nomeArquivo = null; long? tamanho = null;
             if (evento == "messages.upsert")
             {
                 if (chave.TryGetProperty("fromMe", out var proprio) && proprio.ValueKind == JsonValueKind.True) continue;
                 if (!dado.TryGetProperty("message", out var mensagem)) continue;
                 texto = Texto(mensagem, "conversation");
                 if (texto is null && mensagem.TryGetProperty("extendedTextMessage", out var estendida)) texto = Texto(estendida, "text");
-                if (string.IsNullOrWhiteSpace(texto)) continue;
-                if (texto.Length > 4000) texto = texto[..4000];
+                if (string.IsNullOrWhiteSpace(texto))
+                {
+                    foreach (var (campoAnexo, tipoAnexo) in new[] { ("audioMessage", TipoMensagemWhatsApp.Audio), ("imageMessage", TipoMensagemWhatsApp.Imagem), ("documentMessage", TipoMensagemWhatsApp.Documento), ("videoMessage", TipoMensagemWhatsApp.Outro) })
+                    {
+                        if (!mensagem.TryGetProperty(campoAnexo, out var anexo)) continue;
+                        tipoMensagem = tipoAnexo;
+                        mime = Texto(anexo, "mimetype"); nomeArquivo = Texto(anexo, "fileName"); texto = Texto(anexo, "caption");
+                        if (anexo.TryGetProperty("fileLength", out var valorTamanho) && long.TryParse(valorTamanho.ToString(), out var bytes) && bytes >= 0) tamanho = bytes;
+                        break;
+                    }
+                    if (tipoMensagem == TipoMensagemWhatsApp.Texto) continue;
+                }
+                if (texto?.Length > 4000) texto = texto[..4000];
                 tipo = "mensagem.recebida";
             }
             else
@@ -70,7 +83,7 @@ public sealed class WebhookEvolutionService(AppDbContext db, IProtecaoDadosServi
             {
                 EventoExternoId = $"evo:{id}:{tipo}", TipoEvento = tipo, Telefone = numero,
                 MensagemExternaId = id, NomeContato = Texto(dado, "pushName") is { } nome ? nome[..Math.Min(nome.Length, 180)] : null,
-                Conteudo = texto
+                Conteudo = texto, TipoMensagem = tipoMensagem, MimeTipoAnexo = mime?[..Math.Min(mime.Length, 150)], NomeArquivoAnexo = nomeArquivo?[..Math.Min(nomeArquivo.Length, 255)], TamanhoAnexo = tamanho
             }, ip, agente, ct);
         }
     }

@@ -437,7 +437,7 @@ public sealed class ConsultasServiceTests
         Assert.Equal(250m, pagamento.Valor);
     }
 
-    private static ConsultasService CriarService(AppDbContext contexto)
+    internal static ConsultasService CriarService(AppDbContext contexto)
     {
         var autorizacao = new AutorizacaoContaService(contexto);
         var lembretes = new LembretesService(

@@ -6,6 +6,7 @@ namespace Psique.Api.Services.WhatsApp;
 
 public interface IConversasWhatsAppService
 {
+    Task<MensagemWhatsAppResponse> ResponderAdministrativamenteAsync(Guid usuarioId, Guid contaId, Guid id, ResponderAdministrativamenteRequest request, string? ip, string? userAgent, CancellationToken ct);
     Task<ConversaWhatsAppDetalheResponse> ObterReservadaAsync(Guid usuarioId, Guid contaId, Guid id, string? ip, string? userAgent, CancellationToken ct);
     Task<IReadOnlyCollection<SolicitacaoAtendimentoResponse>> ListarSolicitacoesAsync(Guid usuarioId, Guid contaId, DestinoAtendimento destino, CancellationToken ct);
     Task<ConversaWhatsAppDetalheResponse> EncaminharAsync(Guid usuarioId, Guid contaId, Guid id, DestinoAtendimento destino, string? ip, string? userAgent, CancellationToken ct);

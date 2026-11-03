@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Psique.Api.Services.Consultas;
 
-public sealed class ConsultasService(
+public sealed partial class ConsultasService(
     AppDbContext dbContext,
     IAutorizacaoContaService autorizacao,
     IAuditoriaService auditoria,
@@ -55,6 +55,12 @@ public sealed class ConsultasService(
     public async Task<ConsultaResponse> CriarAsync(Guid usuarioId, Guid contaId, CriarConsultaRequest request, string? ip, string? userAgent, CancellationToken ct)
     {
         await autorizacao.ObterUsuarioAtivoAsync(usuarioId, contaId, ct);
+        await using var travaAgenda = await Shared.Concorrencia.TravaOperacao.AdquirirAsync(dbContext, $"agenda:{contaId:N}", ct);
+        return await CriarCoreAsync(usuarioId, contaId, request, ip, userAgent, ct);
+    }
+
+    private async Task<ConsultaResponse> CriarCoreAsync(Guid? usuarioId, Guid contaId, CriarConsultaRequest request, string? ip, string? userAgent, CancellationToken ct)
+    {
         if (request.FimEm <= request.InicioEm) throw new RegraNegocioException("O fim da consulta deve ser posterior ao início.");
         var configuracao = await dbContext.ConfiguracoesAtendimento.AsNoTracking().SingleAsync(x => x.ContaPsicologoId == contaId && x.Ativo, ct);
         if (request.InicioEm < DateTimeOffset.UtcNow.AddHours(configuracao.AntecedenciaMinimaAgendamentoHoras ?? 0)) throw new RegraNegocioException("A consulta não respeita a antecedência mínima configurada.");
@@ -91,7 +97,7 @@ public sealed class ConsultasService(
             EnderecoAtendimento = Limpar(request.EnderecoAtendimento),
             ObservacaoAdministrativa = Limpar(request.ObservacaoAdministrativa),
             Status = configuracao.ConfirmacaoAutomaticaConsulta ? StatusConsulta.Confirmada : StatusConsulta.AguardandoConfirmacao,
-            Origem = listaEspera?.Origem ?? OrigemConsulta.Painel
+            Origem = listaEspera?.Origem ?? (usuarioId is null ? OrigemConsulta.Chatbot : OrigemConsulta.Painel)
         };
         dbContext.Consultas.Add(consulta);
         if (listaEspera is not null)
@@ -296,6 +302,12 @@ public sealed class ConsultasService(
     public async Task<ConsultaResponse> AlterarStatusAsync(Guid usuarioId, Guid contaId, Guid id, AlterarStatusConsultaRequest request, string? ip, string? userAgent, CancellationToken ct)
     {
         await autorizacao.ObterUsuarioAtivoAsync(usuarioId, contaId, ct);
+        await using var travaAgenda = await Shared.Concorrencia.TravaOperacao.AdquirirAsync(dbContext, $"agenda:{contaId:N}", ct);
+        return await AlterarStatusCoreAsync(usuarioId, contaId, id, request, ip, userAgent, ct);
+    }
+
+    private async Task<ConsultaResponse> AlterarStatusCoreAsync(Guid? usuarioId, Guid contaId, Guid id, AlterarStatusConsultaRequest request, string? ip, string? userAgent, CancellationToken ct)
+    {
         var consulta = await dbContext.Consultas.Include(x => x.Paciente).Include(x => x.TipoAtendimento).SingleOrDefaultAsync(x => x.Id == id && x.ContaPsicologoId == contaId, ct) ?? throw new RegraNegocioException("Consulta não encontrada.", StatusCodes.Status404NotFound);
         // Falta também encerra a consulta: ela já pode ter gerado cobrança, e a tela não oferece desfazer.
         if (consulta.Status is StatusConsulta.Cancelada or StatusConsulta.Remarcada or StatusConsulta.Realizada or StatusConsulta.NaoCompareceu) throw new RegraNegocioException("Esta consulta não pode mais ter o status alterado.");
@@ -348,6 +360,12 @@ public sealed class ConsultasService(
     public async Task<ConsultaResponse> RemarcarAsync(Guid usuarioId, Guid contaId, Guid id, RemarcarConsultaRequest request, string? ip, string? userAgent, CancellationToken ct)
     {
         await autorizacao.ObterUsuarioAtivoAsync(usuarioId, contaId, ct);
+        await using var travaAgenda = await Shared.Concorrencia.TravaOperacao.AdquirirAsync(dbContext, $"agenda:{contaId:N}", ct);
+        return await RemarcarCoreAsync(usuarioId, contaId, id, request, ip, userAgent, ct);
+    }
+
+    private async Task<ConsultaResponse> RemarcarCoreAsync(Guid? usuarioId, Guid contaId, Guid id, RemarcarConsultaRequest request, string? ip, string? userAgent, CancellationToken ct)
+    {
         if (request.NovoFimEm <= request.NovoInicioEm) throw new RegraNegocioException("O fim da consulta deve ser posterior ao início.");
         var consulta = await dbContext.Consultas.Include(x => x.Paciente).Include(x => x.TipoAtendimento).SingleOrDefaultAsync(x => x.Id == id && x.ContaPsicologoId == contaId, ct) ?? throw new RegraNegocioException("Consulta não encontrada.", StatusCodes.Status404NotFound);
         if (consulta.Status is StatusConsulta.Cancelada or StatusConsulta.Remarcada or StatusConsulta.Realizada or StatusConsulta.NaoCompareceu) throw new RegraNegocioException("Esta consulta não pode ser remarcada.");
@@ -386,7 +404,7 @@ public sealed class ConsultasService(
             EnderecoAtendimento = consulta.EnderecoAtendimento,
             ObservacaoAdministrativa = consulta.ObservacaoAdministrativa,
             Status = configuracao.ConfirmacaoAutomaticaConsulta ? StatusConsulta.Confirmada : StatusConsulta.AguardandoConfirmacao,
-            Origem = OrigemConsulta.Painel
+            Origem = usuarioId is null ? OrigemConsulta.Chatbot : OrigemConsulta.Painel
         };
         dbContext.Consultas.Add(nova);
         dbContext.HistoricosConsulta.Add(new() { Id = Guid.NewGuid(), ContaPsicologoId = contaId, ConsultaId = nova.Id, UsuarioId = usuarioId, StatusNovo = nova.Status, Descricao = $"Consulta criada por remarcação da consulta {consulta.Id}." });
@@ -429,6 +447,7 @@ public sealed class ConsultasService(
 
     private async Task<IDbContextTransaction?> IniciarTransacaoSerializavelAsync(CancellationToken ct)
     {
+        if (dbContext.Database.CurrentTransaction is not null) return null;
         try
         {
             return await dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);

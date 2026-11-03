@@ -303,6 +303,9 @@ builder.Services.AddSingleton<DetectorConteudoSensiveisService>();
 builder.Services.AddScoped<IIntegracaoWhatsAppService, IntegracaoWhatsAppService>();
 builder.Services.AddScoped<IConversasWhatsAppService, ConversasWhatsAppService>();
 builder.Services.AddScoped<ConfiguracaoAssistenteService>();
+builder.Services.AddScoped<Psique.Api.Services.Consultas.ConsultasService>();
+builder.Services.AddSingleton<ICotaInterpretacaoAssistente, CotaInterpretacaoAssistente>();
+builder.Services.AddHttpClient<IInterpretacaoAssistente, InterpretacaoOpenAiAssistente>().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<IBridgeWhatsAppService, BridgeWhatsAppService>();
 
 var app = builder.Build();

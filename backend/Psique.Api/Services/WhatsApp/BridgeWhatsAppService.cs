@@ -16,7 +16,9 @@ public sealed partial class BridgeWhatsAppService(
     AppDbContext dbContext,
     IProtecaoDadosService protecao,
     IAuditoriaService auditoria,
-    INotificacoesService notificacoes) : IBridgeWhatsAppService
+    INotificacoesService notificacoes,
+    Services.Consultas.ConsultasService? consultas = null,
+    IInterpretacaoAssistente? interpretacao = null) : IBridgeWhatsAppService
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = false };
 
@@ -27,6 +29,7 @@ public sealed partial class BridgeWhatsAppService(
         string? userAgent,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(notificacoes);
         if (string.IsNullOrWhiteSpace(tokenBridge))
             throw new RegraNegocioException("Token do Bridge ausente.", StatusCodes.Status401Unauthorized);
 
@@ -196,7 +199,9 @@ public sealed partial class BridgeWhatsAppService(
 
         await using var travaConversa = await Shared.Concorrencia.TravaOperacao.AdquirirAsync(dbContext, $"conversa-whatsapp:{conversa.Id:N}", cancellationToken);
         if (dbContext.Entry(conversa).State != EntityState.Added) await dbContext.Entry(conversa).ReloadAsync(cancellationToken);
-        var conteudoBruto = request.Conteudo;
+        if (!Enum.IsDefined(request.TipoMensagem) || request.Conteudo?.Length > 4000 || request.MimeTipoAnexo?.Length > 150 || request.NomeArquivoAnexo?.Length > 255 || request.TamanhoAnexo < 0)
+            throw new RegraNegocioException("Confira os metadados da mensagem.");
+        var conteudoBruto = request.TipoMensagem == TipoMensagemWhatsApp.Texto ? request.Conteudo : JsonSerializer.Serialize(new { request.NomeArquivoAnexo, request.MimeTipoAnexo, request.TamanhoAnexo, Legenda = request.Conteudo, ConteudoNaoLido = true });
         var mensagem = new MensagemWhatsApp
         {
             Id = Guid.NewGuid(),
@@ -204,7 +209,7 @@ public sealed partial class BridgeWhatsAppService(
             ConversaWhatsAppId = conversa.Id,
             MensagemExternaId = string.IsNullOrWhiteSpace(request.MensagemExternaId) ? null : request.MensagemExternaId.Trim(),
             Direcao = DirecaoMensagem.Entrada,
-            TipoMensagem = TipoMensagemWhatsApp.Texto,
+            TipoMensagem = request.TipoMensagem,
             Conteudo = string.IsNullOrWhiteSpace(conteudoBruto) ? null : protecao.Proteger(conteudoBruto),
             Status = StatusMensagemWhatsApp.Recebida,
             RecebidaEm = DateTimeOffset.UtcNow,
@@ -216,18 +221,13 @@ public sealed partial class BridgeWhatsAppService(
         conversa.AtualizadoEm = DateTimeOffset.UtcNow;
 
         IdentidadeConversaWhatsApp.RegistrarAtividade(conversa);
-        // Corte conservador: o motor legado não recebe mais originais livres nem identidade por telefone.
-        // Ticket 02 substituirá esta entrada por eventos administrativos normalizados.
-        if (conversa.ResponsavelUsuarioId is null)
+        if (request.TipoMensagem != TipoMensagemWhatsApp.Texto && conversa.ResponsavelUsuarioId is null)
         {
-            var pendente = await dbContext.SolicitacoesAtendimento.AnyAsync(s => s.ContaPsicologoId == integracao.ContaPsicologoId && s.ConversaWhatsAppId == conversa.Id && s.Estado != EstadoSolicitacaoAtendimento.Concluido, cancellationToken);
-            if (!pendente)
-            {
-                await EncaminhamentoWhatsApp.RegistrarAsync(dbContext, conversa, DestinoAtendimento.Psicologo, cancellationToken);
-                RegistrarRespostaBot(integracao.ContaPsicologoId, conversa,
-                    ConfiguracaoAssistenteService.ApresentacaoObrigatoria + " Sua mensagem foi registrada em acesso reservado ao psicólogo, sem garantia de resposta imediata.");
-            }
+            await EncaminhamentoWhatsApp.RegistrarAsync(dbContext, conversa, DestinoAtendimento.Psicologo, cancellationToken);
+            RegistrarRespostaBot(integracao.ContaPsicologoId, conversa, "O recebimento do anexo foi registrado em acesso reservado ao psicólogo. Seu conteúdo não foi lido nem transcrito pelo assistente. A resposta humana não é imediata. Use MENU para assuntos de agenda.");
         }
+        else if (conversa.ResponsavelUsuarioId is null)
+            await ExecutarAcaoBotAsync(integracao, conversa, conteudoBruto, "", cancellationToken);
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return conversa.Id;
@@ -258,77 +258,6 @@ public sealed partial class BridgeWhatsAppService(
             mensagem.LidaEm = DateTimeOffset.UtcNow;
         if (status == StatusMensagemWhatsApp.Falhou)
             mensagem.ErroEnvio = "Falha reportada pelo Bridge.";
-    }
-
-    private async Task<Paciente?> TentarIdentificarPacienteAsync(Guid contaId, string telefone, CancellationToken cancellationToken)
-    {
-        // Paciente.Telefone e criptografado: a busca usa o hash deterministico
-        // dos ContatosPaciente (Telefone/WhatsApp normalizados para digitos).
-        var hashes = VariacoesHashTelefone(telefone).ToArray();
-        var contato = await dbContext.ContatosPaciente.AsNoTracking()
-            .Where(item => item.ContaPsicologoId == contaId &&
-                           hashes.Contains(item.ValorHash) &&
-                           (item.TipoContato == TipoContato.Telefone || item.TipoContato == TipoContato.WhatsApp))
-            .OrderByDescending(item => item.Principal)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (contato is null)
-            return null;
-
-        return await dbContext.Pacientes.SingleOrDefaultAsync(
-            item => item.Id == contato.PacienteId &&
-                    item.ContaPsicologoId == contaId &&
-                    item.Status == StatusPaciente.Ativo,
-            cancellationToken);
-    }
-
-    private IEnumerable<string> VariacoesHashTelefone(string telefone)
-    {
-        // Variações de discagem BR: com/sem DDI 55 e com/sem nono digito.
-        var candidatos = new HashSet<string>(StringComparer.Ordinal) { telefone };
-        if (telefone.StartsWith("55", StringComparison.Ordinal) && telefone.Length > 11)
-            candidatos.Add(telefone[2..]);
-        if (telefone.Length >= 11)
-            candidatos.Add(telefone[^11..].TrimStart('0'));
-        foreach (var numero in candidatos.ToArray())
-        {
-            if (numero.Length == 11 && numero[2] == '9')
-                candidatos.Add(string.Concat(numero.AsSpan(0, 2), numero.AsSpan(3)));
-            if (numero.Length == 10)
-                candidatos.Add(string.Concat(numero.AsSpan(0, 2), "9", numero.AsSpan(2)));
-        }
-        foreach (var numero in candidatos)
-            yield return protecao.HashDeterministico(numero);
-    }
-
-    private async Task NotificarEquipeAsync(Guid contaId, string titulo, string mensagem, CancellationToken cancellationToken)
-    {
-        // Quem responde conversas: pessoas ativas com a permissão de conversas (inclui perfis personalizados).
-        var equipe = await dbContext.Usuarios.AsNoTracking()
-            .Include(item => item.PerfilAcesso)
-            .Where(item => item.ContaPsicologoId == contaId && item.Status == StatusUsuario.Ativo)
-            .ToArrayAsync(cancellationToken);
-
-        foreach (var usuario in equipe.Where(PermissoesEfetivas.PodeConversar))
-            await notificacoes.CriarAsync(contaId, usuario.Id, titulo, mensagem, "whatsapp", cancellationToken);
-    }
-
-    private static string DetectarIntencaoAdministrativa(string? conteudo)
-    {
-        if (string.IsNullOrWhiteSpace(conteudo))
-            return "desconhecida";
-
-        var normalizado = TextoNormalizado.ParaComparacao(conteudo);
-        if (TermosFalarComHumano.Any(termo => normalizado.Contains(termo, StringComparison.Ordinal)))
-            return IntencaoFalarComHumano;
-
-        var texto = conteudo.ToLowerInvariant();
-        if (texto.Contains("agendar") || texto.Contains("marcar consulta")) return "agendar_consulta";
-        if (texto.Contains("cancelar")) return "cancelar_consulta";
-        if (texto.Contains("remarcar") || texto.Contains("reagendar")) return "remarcar_consulta";
-        if (texto.Contains("confirmar")) return "confirmar_presenca";
-        if (texto.Contains("horario") || texto.Contains("horário")) return "consultar_horarios";
-        return "administrativa_geral";
     }
 
     private static string NormalizarTelefone(string telefone)
