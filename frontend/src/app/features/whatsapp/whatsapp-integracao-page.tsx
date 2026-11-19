@@ -1,3 +1,4 @@
+import { ConfiguracaoAssistente } from './configuracao-assistente';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessagesSquare, PlugZap } from 'lucide-react';
@@ -129,7 +130,7 @@ export default function WhatsAppIntegracaoPage() {
     <Pagina largura="padrao">
       <CabecalhoPagina
         titulo="Integração WhatsApp"
-        descricao="Conecte o número do consultório para o assistente responder dúvidas de agenda e a equipe conversar com os pacientes."
+        descricao="Conecte o número do consultório para o assistente responder dúvidas de agenda e a equipe cuidar dos pedidos administrativos."
         acoes={
           <BotaoLink to="/conversas" variante="secundario">
             <MessagesSquare size={16} aria-hidden="true" />
@@ -137,6 +138,8 @@ export default function WhatsAppIntegracaoPage() {
           </BotaoLink>
         }
       />
+
+      <ConfiguracaoAssistente />
 
       <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <form

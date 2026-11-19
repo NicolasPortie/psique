@@ -169,6 +169,11 @@ export const router = createBrowserRouter([
         element: comPermissao('Agenda', <ListaEsperaPage />),
       },
       {
+        path: '/conversas/reservadas',
+        handle: { titulo: 'Caixa reservada' },
+        element: comSuspense(<WhatsAppConversasPage reservada />),
+      },
+      {
         path: '/conversas',
         handle: { titulo: 'Conversas' },
         element: comPermissao('Conversas', <WhatsAppConversasPage />),

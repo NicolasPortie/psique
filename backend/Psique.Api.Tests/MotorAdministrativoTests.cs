@@ -8,6 +8,45 @@ using Psique.Api.Shared.Enums;
 namespace Psique.Api.Tests;
 public sealed partial class WhatsAppBridgeServiceTests
 {
+    [Theory]
+    [InlineData(TipoMensagemWhatsApp.Texto)]
+    [InlineData(TipoMensagemWhatsApp.Audio)]
+    public async Task EntradaDuranteRecepcaoAssumida_CriaPendenciaReservadaSemInterromperHumano(TipoMensagemWhatsApp tipo)
+    {
+        await using var db = CriarContexto(); var p = new ProtecaoFake(); var c = await CenarioMotor(db, p);
+        var psicologo = await db.Usuarios.SingleAsync();
+        var recepcao = new Usuario { Id = Guid.NewGuid(), ContaPsicologoId = psicologo.ContaPsicologoId, Perfil = PerfilUsuario.Recepcionista, Email = "recepcao@teste.local" };
+        db.Add(recepcao);
+        db.Add(new ConfiguracaoAssistente { Id = Guid.NewGuid(), ContaPsicologoId = psicologo.ContaPsicologoId, RecepcaoHumanaAtiva = true, EquipeRecepcaoIds = recepcao.Id.ToString() });
+        await db.SaveChangesAsync();
+        await Dizer(c.Bridge, c.Token, "recepcao");
+        var service = PrivacidadeConversasTests.CriarService(db);
+        await service.AssumirAtendimentoHumanoAsync(recepcao.Id, recepcao.ContaPsicologoId, c.Conversa.Id, new(), null, null, default);
+        var saidas = await db.MensagensWhatsApp.CountAsync(m => m.Direcao == DirecaoMensagem.Saida);
+        var evento = Guid.NewGuid().ToString();
+        await c.Bridge.ReceberEventoAsync(c.Token, new() { EventoExternoId = evento, MensagemExternaId = evento, TipoEvento = "mensagem.recebida", Telefone = c.Conversa.Telefone, Conteudo = "história íntima", TipoMensagem = tipo }, null, null, default);
+        var reservada = await service.ObterReservadaAsync(psicologo.Id, psicologo.ContaPsicologoId, c.Conversa.Id, null, null, default);
+        Assert.NotNull(reservada.PendenciaReservadaEm);
+        Assert.Equal(recepcao.Id, reservada.ResponsavelUsuarioId);
+        Assert.Equal(DestinoAtendimento.Recepcao, reservada.Destino);
+        Assert.Equal(saidas, await db.MensagensWhatsApp.CountAsync(m => m.Direcao == DirecaoMensagem.Saida));
+        Assert.DoesNotContain((await service.ObterAsync(recepcao.Id, recepcao.ContaPsicologoId, c.Conversa.Id, default)).Mensagens, m => m.Conteudo?.Contains("história íntima") == true);
+        await service.AlterarStatusAsync(recepcao.Id, recepcao.ContaPsicologoId, c.Conversa.Id, StatusConversaWhatsApp.Finalizada, null, null, default);
+        Assert.NotNull((await service.ObterReservadaAsync(psicologo.Id, psicologo.ContaPsicologoId, c.Conversa.Id, null, null, default)).PendenciaReservadaEm);
+        Assert.Contains(await db.Notificacoes.ToArrayAsync(), n => n.UsuarioId == psicologo.Id);
+    }
+    [Fact]
+    public async Task TextoLivreDuranteRevisao_InvalidaAcaoEEncaminhaSemExecutar()
+    {
+        await using var db = CriarContexto(); var p = new ProtecaoFake(); var c = await CenarioMotor(db, p);
+        await Dizer(c.Bridge, c.Token, "agendar"); await Dizer(c.Bridge, c.Token, "1");
+        await Dizer(c.Bridge, c.Token, "amanha a tarde"); await Dizer(c.Bridge, c.Token, "1");
+        await Dizer(c.Bridge, c.Token, "confirmar, mas estou com uma história pessoal");
+        Assert.Single(await PrivacidadeConversasTests.CriarService(db).ListarSolicitacoesAsync(
+            (await db.Usuarios.SingleAsync()).Id, c.Conversa.ContaPsicologoId, DestinoAtendimento.Psicologo, default));
+        await Dizer(c.Bridge, c.Token, "confirmar");
+        Assert.Empty(db.Consultas);
+    }
     [Fact]
     public async Task MenuLocal_OfereceAgendaEPsicologoSemRecepcaoIndisponivel()
     {

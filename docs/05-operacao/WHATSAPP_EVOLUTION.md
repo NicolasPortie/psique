@@ -55,3 +55,12 @@ real. Eles não fazem pareamento de telefone nem enviam mensagens reais.
 Depois de configurar a instância, use um número de teste autorizado para conferir
 envio, recebimento, confirmação e desconexão/reconexão, antes de ativar a rotina.
 O domínio, a instalação Evolution e o número não foram fornecidos nesta revisão.
+
+## Assistente e IA opcional
+
+A interpretação por IA fica desligada até que o servidor defina `Assistente__Ia__Chave` e
+`Assistente__Ia__Modelo` e a conta a habilite em **Configurações > WhatsApp > Assistente**. A chave
+nunca vai ao navegador. O provedor recebe só a mensagem atual e o contexto administrativo da etapa;
+`store:false` é solicitado, mas não garante retenção zero. Avalie o contrato do provedor antes de
+habilitar. A migração `PendenciaReservadaIndependente` deve ser aplicada antes de iniciar a API
+atualizada (`dotnet ef database update --project backend/Psique.Api`).

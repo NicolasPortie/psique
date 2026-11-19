@@ -1,5 +1,6 @@
 using Psique.Api.Configuracoes;
 using Psique.Api.Data;
+using Psique.Api.DTOs.Agenda;
 using Psique.Api.DTOs.Consultas;
 using Psique.Api.Models;
 using Psique.Api.Services.Agenda;
@@ -435,6 +436,40 @@ public sealed class ConsultasServiceTests
         Assert.Equal(consulta.Id, pagamento.ConsultaId);
         Assert.Equal(StatusPagamento.Pendente, pagamento.Status);
         Assert.Equal(250m, pagamento.Valor);
+    }
+
+    [Fact]
+    public async Task SalvarHorario_RecusaFaixaQueSobrepoeOutraAtivaDoMesmoDia()
+    {
+        await using var contexto = CriarContexto();
+        var cenario = await CriarCenarioAsync(contexto);
+        var agenda = new AgendaService(contexto, new AutorizacaoContaService(contexto), new AuditoriaCaptura());
+        SalvarHorarioDisponivelRequest Faixa(string inicio, string fim, bool ativo = true) => new() { DiaSemana = DiaSemana.Segunda, HoraInicio = TimeOnly.Parse(inicio), HoraFim = TimeOnly.Parse(fim), Ativo = ativo };
+        var original = await agenda.SalvarHorarioAsync(cenario.UsuarioId, cenario.ContaId, null, Faixa("08:00", "12:00"), null, null, CancellationToken.None);
+
+        await Assert.ThrowsAsync<RegraNegocioException>(() => agenda.SalvarHorarioAsync(cenario.UsuarioId, cenario.ContaId, null, Faixa("08:00", "12:00"), null, null, CancellationToken.None));
+        await Assert.ThrowsAsync<RegraNegocioException>(() => agenda.SalvarHorarioAsync(cenario.UsuarioId, cenario.ContaId, null, Faixa("11:00", "14:00"), null, null, CancellationToken.None));
+
+        // Faixa vizinha, outra faixa inativa e a edição da própria faixa continuam permitidas.
+        await agenda.SalvarHorarioAsync(cenario.UsuarioId, cenario.ContaId, null, Faixa("12:00", "18:00"), null, null, CancellationToken.None);
+        await agenda.SalvarHorarioAsync(cenario.UsuarioId, cenario.ContaId, null, Faixa("09:00", "10:00", ativo: false), null, null, CancellationToken.None);
+        await agenda.SalvarHorarioAsync(cenario.UsuarioId, cenario.ContaId, original.Id, Faixa("08:00", "11:30"), null, null, CancellationToken.None);
+        Assert.Equal(3, await contexto.HorariosDisponiveis.CountAsync(x => x.ContaPsicologoId == cenario.ContaId));
+    }
+
+    [Fact]
+    public async Task SalvarHorario_NaoComparaComFaixaDeOutraConta()
+    {
+        await using var contexto = CriarContexto();
+        var primeira = await CriarCenarioAsync(contexto);
+        var segunda = await CriarCenarioAsync(contexto);
+        var agenda = new AgendaService(contexto, new AutorizacaoContaService(contexto), new AuditoriaCaptura());
+        var faixa = new SalvarHorarioDisponivelRequest { DiaSemana = DiaSemana.Terca, HoraInicio = new TimeOnly(8, 0), HoraFim = new TimeOnly(12, 0) };
+
+        await agenda.SalvarHorarioAsync(primeira.UsuarioId, primeira.ContaId, null, faixa, null, null, CancellationToken.None);
+        await agenda.SalvarHorarioAsync(segunda.UsuarioId, segunda.ContaId, null, faixa, null, null, CancellationToken.None);
+
+        Assert.Equal(2, await contexto.HorariosDisponiveis.CountAsync());
     }
 
     internal static ConsultasService CriarService(AppDbContext contexto)

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, CircleCheck, ExternalLink, FileHeart, FileText, Repeat, UserRound, UserX, XCircle } from 'lucide-react';
 import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { CarregandoPagina } from '../../components/feedback/esqueleto';
@@ -51,7 +52,7 @@ export default function DetalheConsultaPage() {
   const { acessoClinico } = usePermissoes();
   const [acaoPendente, setAcaoPendente] = useState<AcaoPendente>(null);
   const [remarcando, setRemarcando] = useState(false);
-  const [justificativa, setJustificativa] = useState('');
+  const { register, getValues, reset } = useForm<{ justificativa: string }>({ defaultValues: { justificativa: '' } });
   const [erroAcao, setErroAcao] = useState('');
 
   const consultaQuery = useQuery({
@@ -110,7 +111,7 @@ export default function DetalheConsultaPage() {
   });
 
   const cancelarSerie = useMutation({
-    mutationFn: () => cancelarSerieConsultas(id, justificativa.trim() || null),
+    mutationFn: () => cancelarSerieConsultas(id, getValues('justificativa').trim() || null),
     onSuccess: async ({ canceladas }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: agendaKeys.todos }),
@@ -125,7 +126,7 @@ export default function DetalheConsultaPage() {
 
   function fecharAcao() {
     setAcaoPendente(null);
-    setJustificativa('');
+    reset({ justificativa: '' });
     setErroAcao('');
   }
 
@@ -319,16 +320,16 @@ export default function DetalheConsultaPage() {
         perigoso
         carregando={alterarStatus.isPending}
         aoConfirmar={() => {
-          if (exigeJustificativa && !justificativa.trim()) {
+          if (exigeJustificativa && !getValues('justificativa').trim()) {
             setErroAcao('Informe a justificativa do cancelamento.');
             return;
           }
-          alterarStatus.mutate({ status: 'Cancelada', motivo: justificativa });
+          alterarStatus.mutate({ status: 'Cancelada', motivo: getValues('justificativa') });
         }}
       >
         <div className="grid gap-3">
           <Campo rotulo="Justificativa" opcional={!exigeJustificativa} dica={exigeJustificativa ? 'Exigida pelas regras da agenda.' : undefined}>
-            <AreaTexto rows={3} value={justificativa} onChange={(evento) => setJustificativa(evento.target.value)} />
+            <AreaTexto rows={3} {...register('justificativa')} />
           </Campo>
           {erroAcao ? <p role="alert" className="text-sm text-danger-ink">{erroAcao}</p> : null}
         </div>
@@ -356,7 +357,7 @@ export default function DetalheConsultaPage() {
         perigoso
         carregando={cancelarSerie.isPending}
         aoConfirmar={() => {
-          if (exigeJustificativa && !justificativa.trim()) {
+          if (exigeJustificativa && !getValues('justificativa').trim()) {
             setErroAcao('Informe a justificativa do cancelamento.');
             return;
           }
@@ -365,7 +366,7 @@ export default function DetalheConsultaPage() {
       >
         <div className="grid gap-3">
           <Campo rotulo="Justificativa" opcional={!exigeJustificativa} dica="Por exemplo: alta, pausa no acompanhamento, mudança de horário.">
-            <AreaTexto rows={3} value={justificativa} onChange={(evento) => setJustificativa(evento.target.value)} />
+            <AreaTexto rows={3} {...register('justificativa')} />
           </Campo>
           {erroAcao ? <p role="alert" className="text-sm text-danger-ink">{erroAcao}</p> : null}
         </div>

@@ -221,6 +221,8 @@ public sealed partial class BridgeWhatsAppService(
         conversa.AtualizadoEm = DateTimeOffset.UtcNow;
 
         IdentidadeConversaWhatsApp.RegistrarAtividade(conversa);
+        if (conversa.ResponsavelUsuarioId is not null)
+            await EncaminhamentoWhatsApp.RegistrarPendenciaReservadaAsync(dbContext, conversa, cancellationToken);
         if (request.TipoMensagem != TipoMensagemWhatsApp.Texto && conversa.ResponsavelUsuarioId is null)
         {
             await EncaminhamentoWhatsApp.RegistrarAsync(dbContext, conversa, DestinoAtendimento.Psicologo, cancellationToken);

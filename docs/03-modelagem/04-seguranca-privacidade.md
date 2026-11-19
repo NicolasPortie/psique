@@ -317,3 +317,16 @@ Regras aplicadas na API e no servidor do front-end:
 ### Perfil profissional após a criação do acesso
 
 O cadastro confirmado cria conta e usuário sem nome ou CRP fictícios. Nome completo e CRP são complementados após o acesso, em diálogo opcional ou em Dados profissionais. `ContaPsicologo.PerfilProfissionalAdiadoEm` guarda o adiamento no servidor, com autorização e isolamento por conta; ele não indica perfil concluído. A situação é derivada do registro profissional válido do titular. A finalização de documentos exige essa identificação no back-end; criar rascunhos permanece permitido.
+
+## Conversas de WhatsApp: acesso reservado
+
+- Mensagens livres de pacientes são cifradas e só o acesso clínico as lê, com auditoria; a recepção
+  trabalha com solicitações estruturadas (ver "Recepção administrativa segura" em
+  [05-whatsapp-chatbot.md](05-whatsapp-chatbot.md)).
+- Método e evidência de verificação de identidade são campos `[Cifrado]`.
+- A cifra do banco não protege contra leitura dentro da aplicação; por isso a separação é por
+  permissão e projeção, não por filtro no navegador.
+- Quem tem acesso ao WhatsApp original, ao celular ou ao provedor pode ler as mensagens fora da Psique.
+- Com a IA opcional, a mensagem atual é enviada ao provedor externo. `store:false` não significa
+  retenção zero; o operador deve avaliar contrato, retenção e base legal do provedor antes de habilitar.
+

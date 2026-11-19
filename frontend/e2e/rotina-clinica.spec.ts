@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
-import { chamarApi, entrar, garantirConta, horarioLivre, loginApi, observarConsole, semRuido, senhaPadrao } from './apoio';
+import { chamarApi, entrar, garantirConta, garantirGrade, horarioLivre, loginApi, observarConsole, semRuido, senhaPadrao } from './apoio';
 
 // O cadastro novo exige confirmar o e-mail; os testes reaproveitam a conta da jornada, criada antes dessa regra.
 const conta = {
@@ -19,9 +19,7 @@ async function dados<T>(resposta: Awaited<ReturnType<APIRequestContext['fetch']>
 async function prepararConta(request: APIRequestContext) {
   await garantirConta(request, conta);
   const token = await loginApi(request, conta.email, conta.senha);
-  for (const diaSemana of ['Segunda', 'Terca', 'Quarta', 'Quinta', 'Sexta']) {
-    await chamarApi(request, 'POST', '/agenda/horarios-disponiveis', token, { diaSemana, horaInicio: '07:00:00', horaFim: '21:00:00', ativo: true });
-  }
+  await garantirGrade(request, token, '07:00:00', '21:00:00');
   await chamarApi(request, 'PUT', '/dados-profissionais', token, { nomeProfissional: 'Psicóloga Rotina', crp: '06/123456' });
   const tipo = await dados<{ id: string }>(
     await chamarApi(request, 'POST', '/agenda/tipos-atendimento', token, { nome: `Rotina ${Date.now()}`, duracaoMinutos: 50, modalidadePadrao: 'Presencial', ativo: true }),
@@ -87,6 +85,26 @@ test.describe('Rotina clínica', () => {
 
     await expect(page).toHaveURL(/\/consultas\/[0-9a-f-]{36}$/);
     await expect(page.getByText(/^Série · /)).toBeVisible();
+  });
+
+  test('cancelar consulta e série guarda a justificativa digitada', async ({ page, request }) => {
+    const { token, paciente } = await prepararConta(request);
+    const horario = await horarioLivre(request, token, 3, 7, 0);
+
+    await entrar(page, conta.email, conta.senha);
+    await page.goto(`/consultas/nova?pacienteId=${paciente.id}&data=${horario.data}&hora=${horario.hora}`);
+    await page.getByLabel('Tipo de atendimento').selectOption({ index: 1 });
+    await page.getByText('Toda semana', { exact: true }).click();
+    await page.getByLabel('Quantas consultas').fill('2');
+    await page.getByRole('button', { name: 'Agendar 2 consultas' }).click();
+    await expect(page).toHaveURL(/\/consultas\/[0-9a-f-]{36}$/);
+
+    await page.getByRole('button', { name: /Mais ações|Ações/ }).first().click();
+    await page.getByRole('menuitem', { name: /Cancelar esta e as próximas/ }).click();
+    const dialogo = page.getByRole('alertdialog').or(page.getByRole('dialog'));
+    await dialogo.getByLabel('Justificativa').fill('Alta do acompanhamento');
+    await dialogo.getByRole('button', { name: 'Cancelar consultas' }).click();
+    await expect(page.getByRole('definition').filter({ hasText: 'Alta do acompanhamento' })).toBeVisible();
   });
 
   test('busca global abre a ficha do paciente', async ({ page, request }) => {

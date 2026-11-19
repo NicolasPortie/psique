@@ -1,453 +1,470 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Link2, MessageCircle, Send } from 'lucide-react';
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
-import { Link } from 'react-router';
-import { usePermissoes } from '../../core/autenticacao/permissoes';
-
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, MessageCircle } from 'lucide-react';
+import { useState } from 'react';
+import { AcessoRestrito } from '../../components/feedback/acesso-restrito';
 import { CarregandoPagina, EsqueletoLinhas } from '../../components/feedback/esqueleto';
 import { EstadoErro, EstadoVazio } from '../../components/feedback/estados';
+import { Aviso } from '../../components/feedback/aviso';
 import { notificar } from '../../components/feedback/notificar';
 import { CabecalhoPagina, Pagina } from '../../components/layout/pagina';
 import { Botao, BotaoLink } from '../../components/ui/botao';
-import { AreaTexto, OpcaoMarcavel } from '../../components/ui/campo';
 import { cn } from '../../components/ui/cn';
 import { Confirmacao } from '../../components/ui/dialogo';
-import { EstadoRotulado, MarcaEstado } from '../../components/ui/marca-estado';
+import { EstadoRotulado } from '../../components/ui/marca-estado';
 import { Paginacao } from '../../components/ui/paginacao';
+import { usePermissoes } from '../../core/autenticacao/permissoes';
 import { descreverEstado } from '../../core/dominio/estado';
 import { mensagemDeErro } from '../../core/erros/mensagem-de-erro';
-import { useParametrosUrl } from '../../core/hooks/use-parametros-url';
-import { formatarTempoRelativo } from '../../core/formatacao/datas';
+import { formatarDataHora, formatarTempoRelativo } from '../../core/formatacao/datas';
 import { formatarTelefone } from '../../core/formatacao/pessoas';
-import { SeletorPaciente } from '../pacientes/components/seletor-paciente';
+import { useParametrosUrl } from '../../core/hooks/use-parametros-url';
 import { painelKeys } from '../painel/painel.api';
 import { FioDaConversa } from './components/fio-da-conversa';
 import {
+  RespostaAdministrativaForm,
+  RespostaReservadaForm,
+  ValidacaoIdentidade,
+} from './conversa-formularios';
+import {
   assumirAtendimentoHumano,
+  concluirPendenciaReservada,
   devolverConversaAoAssistente,
-  enviarMensagemConversa,
+  encaminharConversa,
   finalizarConversa,
   listarConversasWhatsApp,
+  listarConversasReservadas,
+  listarSolicitacoes,
+  obterConversaReservada,
   obterConversaWhatsApp,
-  vincularPacienteConversa,
   whatsappKeys,
-  type ConversaLista,
 } from './whatsapp.api';
-import { estadosConversa } from './whatsapp.rotulos';
+import {
+  estadosConversa,
+  estadosSolicitacao,
+  rotulosDestino,
+  estadosPendenciaReservada,
+} from './whatsapp.rotulos';
 
-const TAMANHO_PAGINA = 15;
-
-const nomeDaConversa = (conversa: Pick<ConversaLista, 'nomeContato' | 'telefone'>) =>
-  conversa.nomeContato ?? (formatarTelefone(conversa.telefone) || conversa.telefone);
-
-export default function WhatsAppConversasPage() {
-  const queryClient = useQueryClient();
-  const { pode } = usePermissoes();
-  const { params, atualizar, pagina } = useParametrosUrl();
-  const apenasHumano = params.get('humano') === '1';
-  const selecionadaId = params.get('conversa') ?? '';
-  const [texto, setTexto] = useState('');
-  const [pacienteParaVincular, setPacienteParaVincular] = useState('');
-  const [finalizando, setFinalizando] = useState(false);
-
-  const filtro = {
-    ...(apenasHumano ? { atendimentoHumanoNecessario: true as const } : {}),
-    pagina,
-    tamanhoPagina: TAMANHO_PAGINA,
-  };
-  const listaQuery = useQuery({
-    queryKey: whatsappKeys.conversas(filtro),
-    queryFn: ({ signal }) => listarConversasWhatsApp(filtro, { signal }),
-    placeholderData: keepPreviousData,
-    refetchInterval: 20_000,
-  });
-  const detalheQuery = useQuery({
-    queryKey: whatsappKeys.conversa(selecionadaId),
-    queryFn: ({ signal }) => obterConversaWhatsApp(selecionadaId, { signal }),
-    enabled: Boolean(selecionadaId),
-    refetchInterval: 10_000,
-  });
-
-  async function atualizarDados() {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: whatsappKeys.todos }),
-      queryClient.invalidateQueries({ queryKey: painelKeys.todos }),
-    ]);
-  }
-
-  const enviar = useMutation({
-    mutationFn: () => enviarMensagemConversa(selecionadaId, texto.trim()),
-    onSuccess: async () => {
-      setTexto('');
-      await atualizarDados();
-    },
-    onError: (erro) => notificar.erro(mensagemDeErro(erro, 'Não foi possível enviar a mensagem.')),
-  });
-  const assumir = useMutation({
-    mutationFn: () => assumirAtendimentoHumano(selecionadaId),
-    onSuccess: async () => {
-      await atualizarDados();
-      notificar.sucesso('Você assumiu a conversa. O assistente não responde mais nela.');
-    },
-    onError: (erro) => notificar.erro(mensagemDeErro(erro, 'Não foi possível assumir a conversa.')),
-  });
-  const devolver = useMutation({
-    mutationFn: () => devolverConversaAoAssistente(selecionadaId),
-    onSuccess: async () => {
-      await atualizarDados();
-      notificar.sucesso('O assistente voltou a responder esta conversa.');
-    },
-    onError: (erro) =>
-      notificar.erro(mensagemDeErro(erro, 'Não foi possível devolver a conversa ao assistente.')),
-  });
-  const finalizar = useMutation({
-    mutationFn: () => finalizarConversa(selecionadaId),
-    onSuccess: async () => {
-      await atualizarDados();
-      notificar.sucesso('Conversa finalizada.');
-      setFinalizando(false);
-    },
-    onError: (erro) => {
-      notificar.erro(mensagemDeErro(erro, 'Não foi possível finalizar a conversa.'));
-      setFinalizando(false);
-    },
-  });
-  const vincular = useMutation({
-    mutationFn: () => vincularPacienteConversa(selecionadaId, pacienteParaVincular),
-    onSuccess: async () => {
-      setPacienteParaVincular('');
-      await atualizarDados();
-      notificar.sucesso('Paciente vinculado à conversa.');
-    },
-    onError: (erro) =>
-      notificar.erro(mensagemDeErro(erro, 'Não foi possível vincular o paciente.')),
-  });
-
-  function enviarMensagem(evento?: FormEvent) {
-    evento?.preventDefault();
-    if (texto.trim() && !enviar.isPending) enviar.mutate();
-  }
-
-  function aoTeclar(evento: KeyboardEvent<HTMLTextAreaElement>) {
-    if (evento.key === 'Enter' && !evento.shiftKey && !evento.nativeEvent.isComposing) {
-      evento.preventDefault();
-      enviarMensagem();
-    }
-  }
-
-  const conversas = listaQuery.data?.itens ?? [];
-  const semConversas = listaQuery.isSuccess && conversas.length === 0 && !selecionadaId;
-  const detalhe = detalheQuery.data;
-  const encerrada =
-    detalhe?.status === 'Finalizada' ||
-    detalhe?.status === 'Expirada' ||
-    detalhe?.status === 'Bloqueada';
-
-  const painelLista = (
-    <section
-      aria-label="Lista de conversas"
-      className={cn('flex min-h-0 flex-col', selecionadaId && 'max-lg:hidden')}
-    >
-      {listaQuery.isPending ? (
-        <EsqueletoLinhas quantidade={6} />
-      ) : listaQuery.error && !listaQuery.data ? (
-        <EstadoErro
-          titulo="Conversas indisponíveis"
-          mensagem={mensagemDeErro(listaQuery.error, 'Tente novamente em instantes.')}
-          aoTentarNovamente={() => void listaQuery.refetch()}
-        />
-      ) : conversas.length === 0 ? (
-        <EstadoVazio
-          compacto
-          icone={MessageCircle}
-          titulo={apenasHumano ? 'Nenhuma conversa esperando uma pessoa' : 'Sem conversas'}
-          descricao="Quando alguém escrever para o número conectado, a conversa aparece aqui."
-        />
-      ) : (
-        <>
-          <ul className="scroll-contido min-h-0 flex-1 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-surface">
-            {conversas.map((conversa) => {
-              const ativa = conversa.id === selecionadaId;
-              return (
-                <li key={conversa.id}>
-                  <button
-                    type="button"
-                    aria-current={ativa ? 'true' : undefined}
-                    onClick={() => atualizar({ conversa: conversa.id })}
-                    className={cn(
-                      'grid w-full grid-cols-[1fr_auto] gap-x-3 px-3 py-3 text-left transition-colors duration-150 ease-out hover:bg-hover',
-                      ativa && 'bg-selected hover:bg-selected',
-                    )}
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      {conversa.atendimentoHumanoNecessario ? (
-                        <MarcaEstado forma="meio" tom="aviso" tamanho={14} />
-                      ) : null}
-                      <span className="truncate text-base font-medium text-ink">
-                        {nomeDaConversa(conversa)}
-                      </span>
-                      {conversa.atendimentoHumanoNecessario ? (
-                        <span className="sr-only"> (espera uma pessoa da equipe)</span>
-                      ) : null}
-                    </span>
-                    <time
-                      className="text-xs text-ink-muted"
-                      dateTime={conversa.ultimaMensagemEm ?? undefined}
-                    >
-                      {formatarTempoRelativo(conversa.ultimaMensagemEm ?? conversa.criadoEm)}
-                    </time>
-                    <span className="col-span-2 truncate text-sm text-ink-muted">
-                      {conversa.previaUltimaMensagem ??
-                        descreverEstado(estadosConversa, conversa.status).rotulo}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <Paginacao
-            variante="compacta"
-            className="mt-2"
-            pagina={listaQuery.data?.pagina ?? pagina}
-            total={listaQuery.data?.total ?? 0}
-            tamanhoPagina={listaQuery.data?.tamanhoPagina ?? TAMANHO_PAGINA}
-            aoMudarPagina={(proxima) =>
-              atualizar({ pagina: proxima === 1 ? null : String(proxima) })
-            }
-            desabilitado={listaQuery.isFetching}
-          />
-        </>
-      )}
-    </section>
-  );
-
-  const painelConversa = (
-    <section
-      aria-label="Conversa selecionada"
-      className={cn(
-        'flex min-h-0 flex-col border-line lg:border-l lg:pl-6',
-        !selecionadaId && 'max-lg:hidden',
-      )}
-    >
-      {!selecionadaId ? (
-        <EstadoVazio
-          compacto
-          icone={MessageCircle}
-          titulo="Selecione uma conversa"
-          descricao="O histórico e as respostas aparecem aqui."
-          className="my-auto"
-        />
-      ) : detalheQuery.isPending ? (
-        <CarregandoPagina rotulo="Carregando a conversa…" />
-      ) : detalheQuery.error || !detalhe ? (
-        <EstadoErro
-          titulo="Conversa indisponível"
-          mensagem={mensagemDeErro(detalheQuery.error, 'Não foi possível abrir a conversa.')}
-          aoTentarNovamente={() => void detalheQuery.refetch()}
-        />
-      ) : (
-        <>
-          <header className="grid gap-3 border-b border-line pb-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="grid min-w-0 gap-1">
-                <Botao
-                  variante="discreto"
-                  tamanho="pequeno"
-                  className="-ml-2 mb-1 w-fit lg:hidden"
-                  onClick={() => atualizar({ conversa: null })}
-                >
-                  <ArrowLeft size={15} aria-hidden="true" />
-                  Conversas
-                </Botao>
-                <h2 className="truncate text-lg font-semibold text-ink">
-                  {nomeDaConversa(detalhe)}
-                </h2>
-                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
-                  <EstadoRotulado
-                    estado={descreverEstado(estadosConversa, detalhe.status)}
-                    compacto
-                  />
-                  <span className="num">
-                    {formatarTelefone(detalhe.telefone) || detalhe.telefone}
-                  </span>
-                  {detalhe.paciente && detalhe.pacienteId ? (
-                    <Link
-                      to={`/pacientes/${detalhe.pacienteId}`}
-                      className="inline-flex items-center gap-1 font-medium"
-                    >
-                      <Link2 size={13} aria-hidden="true" />
-                      {detalhe.paciente}
-                    </Link>
-                  ) : null}
-                </p>
-                {detalhe.motivoAtendimentoHumano ? (
-                  <p className="text-sm text-warning-ink">
-                    Por que está com a equipe: {detalhe.motivoAtendimentoHumano}
-                  </p>
-                ) : null}
-              </div>
-              {!encerrada ? (
-                <div className="flex flex-wrap gap-2">
-                  {detalhe.status !== 'AtendimentoHumano' ? (
-                    <Botao
-                      variante="secundario"
-                      tamanho="pequeno"
-                      carregando={assumir.isPending}
-                      onClick={() => assumir.mutate()}
-                    >
-                      Assumir a conversa
-                    </Botao>
-                  ) : (
-                    <Botao
-                      variante="secundario"
-                      tamanho="pequeno"
-                      carregando={devolver.isPending}
-                      onClick={() => devolver.mutate()}
-                    >
-                      Devolver ao assistente
-                    </Botao>
-                  )}
-                  <Botao
-                    variante="secundario"
-                    tamanho="pequeno"
-                    onClick={() => setFinalizando(true)}
-                  >
-                    Finalizar
-                  </Botao>
-                </div>
-              ) : null}
-            </div>
-
-            {!detalhe.pacienteId ? (
-              <div className="grid gap-2 rounded-md bg-rail p-3 sm:grid-cols-[1fr_auto] sm:items-end">
-                <div className="grid gap-1.5">
-                  <p className="text-sm font-medium text-ink">
-                    Este contato ainda não está vinculado a um paciente.
-                  </p>
-                  <SeletorPaciente
-                    valor={pacienteParaVincular}
-                    aoMudar={setPacienteParaVincular}
-                    placeholder="Buscar paciente para vincular…"
-                  />
-                </div>
-                <Botao
-                  variante="primario"
-                  tamanho="medio"
-                  disabled={!pacienteParaVincular}
-                  carregando={vincular.isPending}
-                  onClick={() => vincular.mutate()}
-                >
-                  Vincular
-                </Botao>
-              </div>
-            ) : null}
-          </header>
-
-          <div
-            className="scroll-contido min-h-64 flex-1 overflow-y-auto"
-            tabIndex={0}
-            aria-label="Mensagens da conversa"
-          >
-            <FioDaConversa mensagens={detalhe.mensagens} />
-          </div>
-
-          {encerrada ? (
-            <p className="border-t border-line pt-3 text-sm text-ink-muted">
-              Esta conversa está{' '}
-              {descreverEstado(estadosConversa, detalhe.status).rotulo.toLowerCase()} e não aceita
-              novas mensagens.
-            </p>
-          ) : (
-            <form className="grid gap-2 border-t border-line pt-3" onSubmit={enviarMensagem}>
-              {detalhe.status === 'Aberta' ? (
-                <p className="text-sm text-ink-muted">
-                  O assistente está respondendo. Ao enviar uma mensagem, ele para e a conversa fica
-                  com a equipe.
-                </p>
-              ) : null}
-              <div className="flex items-end gap-2">
-                <label className="grid flex-1">
-                  <span className="sr-only">Sua resposta</span>
-                  <AreaTexto
-                    rows={2}
-                    value={texto}
-                    onChange={(evento) => setTexto(evento.target.value)}
-                    onKeyDown={aoTeclar}
-                    placeholder="Escreva sua resposta…"
-                    className="min-h-0 resize-none"
-                  />
-                </label>
-                <Botao
-                  type="submit"
-                  variante="primario"
-                  carregando={enviar.isPending}
-                  disabled={!texto.trim()}
-                  aria-label="Enviar mensagem"
-                >
-                  <Send size={16} aria-hidden="true" />
-                  <span className="max-sm:sr-only">Enviar</span>
-                </Botao>
-              </div>
-            </form>
-          )}
-        </>
-      )}
-    </section>
-  );
-
-  return (
-    <Pagina largura="total" className="gap-6 lg:h-[calc(100dvh-5.5rem)]">
-      <CabecalhoPagina
-        titulo="Conversas"
-        descricao="O assistente responde dúvidas de agenda. Quando alguém pede uma pessoa, a conversa passa para a equipe e aparece aqui. Assuntos clínicos não se tratam por WhatsApp."
-        acoes={
-          <OpcaoMarcavel
-            tipo="interruptor"
-            rotulo="Só as que esperam uma pessoa"
-            checked={apenasHumano}
-            onChange={(evento) =>
-              atualizar({
-                humano: evento.target.checked ? '1' : null,
-                pagina: null,
-                conversa: null,
-              })
-            }
-            className="items-center"
-          />
+export default function WhatsAppConversasPage({ reservada = false }: { reservada?: boolean }) {
+  const { acessoClinico } = usePermissoes();
+  if (reservada && !acessoClinico)
+    return (
+      <AcessoRestrito
+        mensagem="Mensagens reservadas são abertas somente pelo psicólogo responsável."
+        acao={
+          <BotaoLink to="/conversas" variante="secundario">
+            Abrir fila administrativa
+          </BotaoLink>
         }
       />
-      {semConversas ? (
-        <EstadoVazio
-          icone={MessageCircle}
-          titulo={apenasHumano ? 'Nenhuma conversa esperando uma pessoa' : 'Nenhuma conversa ainda'}
-          descricao={
-            apenasHumano
-              ? 'Quando o assistente passar uma conversa para a equipe, ela aparece aqui.'
-              : 'Quando alguém escrever para o número conectado, a conversa aparece aqui.'
-          }
-          acao={
-            pode('IntegracaoWhatsApp') ? (
-              <BotaoLink to="/configuracoes/whatsapp" variante="secundario">
-                Configurar integração
-              </BotaoLink>
-            ) : undefined
-          }
-        />
-      ) : (
-        <div className="grid min-h-0 flex-1 gap-6 lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]">
-          {painelLista}
-          {painelConversa}
-        </div>
-      )}
-
+    );
+  return <CaixaConversas key={reservada ? 'reservada' : 'administrativa'} reservada={reservada} />;
+}
+function CaixaConversas({ reservada }: { reservada: boolean }) {
+  const cliente = useQueryClient();
+  const { acessoClinico, usuario } = usePermissoes();
+  const { params, atualizar, pagina } = useParametrosUrl();
+  const id = params.get('conversa') ?? '';
+  const destino = reservada ? 'Psicologo' : 'Recepcao';
+  const [finalizando, setFinalizando] = useState(false);
+  const solicitacoes = useQuery({
+    queryKey: whatsappKeys.solicitacoes(destino),
+    queryFn: ({ signal }) => listarSolicitacoes(destino, { signal }),
+    enabled: !reservada,
+    refetchInterval: 20000,
+  });
+  const filtro = { pagina: 1, tamanhoPagina: 100 };
+  const lista = useQuery({
+    queryKey: whatsappKeys.conversas(filtro),
+    queryFn: ({ signal }) => listarConversasWhatsApp(filtro, { signal }),
+    enabled: !reservada,
+    refetchInterval: 20000,
+  });
+  const filtroReservado = { pagina, tamanhoPagina: 20 };
+  const listaReservada = useQuery({
+    queryKey: whatsappKeys.reservadas(filtroReservado),
+    queryFn: ({ signal }) => listarConversasReservadas(filtroReservado, { signal }),
+    enabled: reservada,
+    refetchInterval: 20000,
+    gcTime: 0,
+  });
+  const consulta = useQuery({
+    queryKey: reservada ? whatsappKeys.reservada(id) : whatsappKeys.conversa(id),
+    queryFn: ({ signal }) =>
+      reservada ? obterConversaReservada(id, { signal }) : obterConversaWhatsApp(id, { signal }),
+    enabled: Boolean(id),
+    refetchInterval: 10000,
+    gcTime: reservada ? 0 : 300000,
+  });
+  async function atualizarDados() {
+    await Promise.all([
+      cliente.invalidateQueries({ queryKey: whatsappKeys.todos }),
+      cliente.invalidateQueries({ queryKey: painelKeys.todos }),
+    ]);
+  }
+  const acao = useMutation({
+    mutationFn: async (tipo: 'assumir' | 'devolver' | 'finalizar' | 'encaminhar') => {
+      if (tipo === 'assumir') await assumirAtendimentoHumano(id);
+      else if (tipo === 'devolver') await devolverConversaAoAssistente(id);
+      else if (tipo === 'finalizar') await finalizarConversa(id);
+      else await encaminharConversa(id, reservada ? 'Recepcao' : 'Psicologo');
+    },
+    onSuccess: async (_, tipo) => {
+      setFinalizando(false);
+      await atualizarDados();
+      notificar.sucesso(
+        tipo === 'assumir'
+          ? 'Você assumiu a conversa.'
+          : tipo === 'devolver'
+            ? 'Conversa devolvida ao assistente.'
+            : tipo === 'finalizar'
+              ? 'Conversa finalizada.'
+              : 'Pedido encaminhado. O histórico permanece reservado.',
+      );
+    },
+    onError: () => {
+      void atualizarDados();
+    },
+  });
+  const concluirReservada = useMutation({
+    mutationFn: (instante: string) => concluirPendenciaReservada(id, instante),
+    onSuccess: async () => {
+      await atualizarDados();
+      notificar.sucesso('Pendência reservada concluída. O histórico foi preservado.');
+    },
+    onError: () => {
+      void atualizarDados();
+    },
+  });
+  const detalhe = consulta.data;
+  const pedido = solicitacoes.data?.find((s) => s.conversaWhatsAppId === id);
+  const encerrada = detalhe && ['Finalizada', 'Expirada', 'Bloqueada'].includes(detalhe.status);
+  const souResponsavel = detalhe?.responsavelUsuarioId === usuario?.id;
+  return (
+    <Pagina largura="total" className="gap-6">
+      <CabecalhoPagina
+        titulo={reservada ? 'Caixa reservada' : 'Conversas'}
+        descricao={
+          reservada
+            ? 'Mensagens livres e pedidos de contato ao psicólogo. Este canal é assíncrono e não substitui o prontuário.'
+            : 'Pedidos administrativos da recepção. Respostas livres ficam reservadas ao psicólogo, inclusive quando parecem tratar de agenda.'
+        }
+        acoes={
+          acessoClinico ? (
+            <BotaoLink
+              variante="secundario"
+              to={reservada ? '/conversas' : '/conversas/reservadas'}
+            >
+              {reservada ? 'Fila administrativa' : 'Caixa reservada'}
+            </BotaoLink>
+          ) : undefined
+        }
+      />
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(16rem,21rem)_minmax(0,1fr)]">
+        <section aria-label="Lista de pedidos" className={cn('min-w-0', id && 'max-lg:hidden')}>
+          {reservada ? (
+            listaReservada.isPending ? (
+              <EsqueletoLinhas quantidade={5} />
+            ) : listaReservada.error ? (
+              <EstadoErro
+                titulo="Caixa reservada indisponível"
+                mensagem={mensagemDeErro(listaReservada.error, 'Tente novamente.')}
+                aoTentarNovamente={() => void listaReservada.refetch()}
+              />
+            ) : !listaReservada.data?.itens.length ? (
+              <EstadoVazio
+                compacto
+                icone={MessageCircle}
+                titulo="Nenhuma mensagem reservada"
+                descricao="Mensagens livres e pedidos ao psicólogo aparecem aqui, mesmo quando a recepção cuida da agenda."
+              />
+            ) : (
+              <>
+                <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+                  {listaReservada.data.itens.map((c) => (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        className={cn(
+                          'grid w-full min-w-0 gap-2 p-3 text-left hover:bg-hover',
+                          c.id === id && 'bg-selected',
+                        )}
+                        aria-current={c.id === id ? 'true' : undefined}
+                        onClick={() => atualizar({ conversa: c.id })}
+                      >
+                        <span className="break-words font-medium">
+                          {c.paciente ?? formatarTelefone(c.telefone)}
+                        </span>
+                        <EstadoRotulado
+                          compacto
+                          estado={
+                            estadosPendenciaReservada[
+                              c.pendenciaReservadaEm ? 'Pendente' : 'Concluida'
+                            ]
+                          }
+                        />
+                        <span className="text-sm text-ink-muted">
+                          {formatarTempoRelativo(
+                            c.pendenciaReservadaEm ?? c.ultimaMensagemEm ?? c.criadoEm,
+                          )}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <Paginacao
+                  variante="compacta"
+                  pagina={listaReservada.data.pagina}
+                  total={listaReservada.data.total}
+                  tamanhoPagina={listaReservada.data.tamanhoPagina}
+                  aoMudarPagina={(p) => atualizar({ pagina: p === 1 ? null : String(p) })}
+                  desabilitado={listaReservada.isFetching}
+                />
+              </>
+            )
+          ) : solicitacoes.isPending ? (
+            <EsqueletoLinhas quantidade={5} />
+          ) : solicitacoes.error ? (
+            <EstadoErro
+              titulo="Fila indisponível"
+              mensagem={mensagemDeErro(solicitacoes.error, 'Tente novamente.')}
+              aoTentarNovamente={() => void solicitacoes.refetch()}
+            />
+          ) : !solicitacoes.data?.length ? (
+            <EstadoVazio
+              compacto
+              icone={MessageCircle}
+              titulo="Nenhum pedido aguardando"
+              descricao="Novos pedidos de contato aparecem aqui."
+            />
+          ) : (
+            <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+              {solicitacoes.data.map((s, indice) => {
+                const c = lista.data?.itens.find((c) => c.id === s.conversaWhatsAppId);
+                return (
+                  <li key={s.id}>
+                    <button
+                      type="button"
+                      className={cn(
+                        'grid w-full min-w-0 gap-2 p-3 text-left hover:bg-hover',
+                        id === s.conversaWhatsAppId && 'bg-selected',
+                      )}
+                      aria-current={id === s.conversaWhatsAppId ? 'true' : undefined}
+                      onClick={() => atualizar({ conversa: s.conversaWhatsAppId })}
+                    >
+                      <span className="break-words font-medium">
+                        {c?.paciente ??
+                          (c ? formatarTelefone(c.telefone) : `Contato ${indice + 1}`)}
+                      </span>
+                      <EstadoRotulado
+                        compacto
+                        estado={descreverEstado(estadosSolicitacao, s.estado)}
+                      />
+                      <span className="text-sm text-ink-muted">
+                        {rotulosDestino[s.destino]} · {formatarTempoRelativo(s.criadoEm)}
+                      </span>
+                      {s.responsavelUsuarioId ? (
+                        <span className="text-sm text-ink-muted">
+                          {s.responsavelUsuarioId === usuario?.id
+                            ? 'Com você'
+                            : 'Com outra pessoa da equipe'}
+                        </span>
+                      ) : null}
+                      {s.destinoIndisponivel ? (
+                        <span className="text-sm text-ink-muted">
+                          Recepção indisponível; pedido dirigido ao psicólogo.
+                        </span>
+                      ) : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {!reservada && lista.error ? (
+            <p className="mt-2 text-sm text-ink-muted">
+              Os nomes dos contatos não puderam ser carregados. Você ainda pode abrir os pedidos.
+            </p>
+          ) : null}
+        </section>
+        <section
+          aria-label="Conversa selecionada"
+          className={cn(
+            'grid min-w-0 content-start gap-4 lg:border-l lg:border-line lg:pl-6',
+            !id && 'max-lg:hidden',
+          )}
+        >
+          {!id ? (
+            <EstadoVazio
+              compacto
+              icone={MessageCircle}
+              titulo="Selecione um pedido"
+              descricao={
+                reservada
+                  ? 'As mensagens reservadas aparecem aqui.'
+                  : 'As informações administrativas aparecem aqui.'
+              }
+            />
+          ) : consulta.isPending ? (
+            <CarregandoPagina rotulo="Carregando a conversa…" />
+          ) : consulta.error || !detalhe ? (
+            <EstadoErro
+              titulo="Conversa indisponível"
+              mensagem={mensagemDeErro(consulta.error, 'Atualize a conversa e tente novamente.')}
+              aoTentarNovamente={() => void consulta.refetch()}
+            />
+          ) : (
+            <>
+              <header className="grid gap-3 border-b border-line pb-4">
+                <Botao
+                  className="w-fit lg:hidden"
+                  variante="discreto"
+                  onClick={() => atualizar({ conversa: null })}
+                >
+                  <ArrowLeft size={16} aria-hidden="true" />
+                  Voltar aos pedidos
+                </Botao>
+                <h2 className="break-words text-lg font-semibold">
+                  {detalhe.paciente ?? formatarTelefone(detalhe.telefone)}
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  {reservada ? (
+                    <EstadoRotulado
+                      compacto
+                      estado={
+                        estadosPendenciaReservada[
+                          detalhe.pendenciaReservadaEm ? 'Pendente' : 'Concluida'
+                        ]
+                      }
+                    />
+                  ) : null}
+                  <EstadoRotulado
+                    compacto
+                    estado={descreverEstado(estadosConversa, detalhe.status)}
+                  />
+                  {pedido ? (
+                    <EstadoRotulado
+                      compacto
+                      estado={descreverEstado(estadosSolicitacao, pedido.estado)}
+                    />
+                  ) : null}
+                </div>
+                <p className="text-sm text-ink-muted">
+                  {reservada ? 'Atendimento da conversa' : 'Destino'}:{' '}
+                  {rotulosDestino[detalhe.destino]}. Responsável:{' '}
+                  {detalhe.responsavelUsuarioId
+                    ? souResponsavel
+                      ? 'você'
+                      : 'outra pessoa da equipe'
+                    : 'aguardando alguém assumir'}
+                  .
+                </p>
+                <p className="text-sm text-ink-muted">
+                  {detalhe.identidadeValida
+                    ? `Identidade validada até ${formatarDataHora(detalhe.identidadeExpiraEm)}.`
+                    : 'Identidade não validada ou expirada. O telefone não autoriza acesso à agenda do paciente.'}
+                </p>
+                {reservada && detalhe.pendenciaReservadaEm ? (
+                  <Botao
+                    variante="secundario"
+                    carregando={concluirReservada.isPending}
+                    onClick={() => concluirReservada.mutate(detalhe.pendenciaReservadaEm!)}
+                  >
+                    Concluir pendência reservada
+                  </Botao>
+                ) : null}
+                {concluirReservada.error ? (
+                  <Aviso tom="perigo">
+                    {mensagemDeErro(
+                      concluirReservada.error,
+                      'Não foi possível concluir. Atualize a conversa e tente novamente.',
+                    )}
+                  </Aviso>
+                ) : null}
+                {!encerrada && (!reservada || detalhe.destino === 'Psicologo') ? (
+                  <div className="flex flex-wrap gap-2">
+                    {!detalhe.responsavelUsuarioId ? (
+                      <Botao
+                        variante="secundario"
+                        carregando={acao.isPending}
+                        onClick={() => acao.mutate('assumir')}
+                      >
+                        Assumir a conversa
+                      </Botao>
+                    ) : null}
+                    {souResponsavel ? (
+                      <Botao
+                        variante="secundario"
+                        disabled={acao.isPending}
+                        onClick={() => acao.mutate('devolver')}
+                      >
+                        Devolver ao assistente
+                      </Botao>
+                    ) : null}
+                    <Botao
+                      variante="secundario"
+                      disabled={
+                        acao.isPending || Boolean(detalhe.responsavelUsuarioId && !souResponsavel)
+                      }
+                      onClick={() => acao.mutate('encaminhar')}
+                    >
+                      {reservada ? 'Encaminhar à recepção' : 'Encaminhar ao psicólogo'}
+                    </Botao>
+                    <Botao
+                      variante="secundario"
+                      disabled={
+                        acao.isPending || Boolean(detalhe.responsavelUsuarioId && !souResponsavel)
+                      }
+                      onClick={() => setFinalizando(true)}
+                    >
+                      Finalizar
+                    </Botao>
+                  </div>
+                ) : null}
+                {acao.error ? (
+                  <Aviso tom="perigo">
+                    {mensagemDeErro(
+                      acao.error,
+                      'Não foi possível concluir. Atualize e tente novamente.',
+                    )}
+                  </Aviso>
+                ) : null}
+                {reservada && acessoClinico ? (
+                  <ValidacaoIdentidade key={id} id={id} aoSalvar={atualizarDados} />
+                ) : null}
+              </header>
+              <div
+                className="min-w-0"
+                aria-label={reservada ? 'Mensagens reservadas' : 'Eventos administrativos'}
+              >
+                <FioDaConversa mensagens={detalhe.mensagens} />
+              </div>
+              {!encerrada ? (
+                reservada ? (
+                  <RespostaReservadaForm key={id} id={id} aoSalvar={atualizarDados} />
+                ) : (
+                  <RespostaAdministrativaForm
+                    key={id}
+                    id={id}
+                    habilitado={souResponsavel && detalhe.destino === 'Recepcao'}
+                    aoSalvar={atualizarDados}
+                  />
+                )
+              ) : (
+                <p className="text-sm text-ink-muted">Esta conversa não aceita novas respostas.</p>
+              )}
+            </>
+          )}
+        </section>
+      </div>
       <Confirmacao
         aberto={finalizando}
         aoMudar={setFinalizando}
         titulo="Finalizar esta conversa?"
-        descricao="A conversa deixa de aceitar mensagens. Uma nova mensagem do contato abre outra conversa."
+        descricao="O pedido deixa a fila. Uma nova mensagem do contato abre outra conversa."
         rotuloConfirmar="Finalizar"
-        carregando={finalizar.isPending}
-        aoConfirmar={() => finalizar.mutate()}
+        carregando={acao.isPending}
+        aoConfirmar={() => acao.mutate('finalizar')}
       />
     </Pagina>
   );

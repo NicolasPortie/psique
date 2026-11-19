@@ -49,6 +49,11 @@ export interface EventoBridgeResumo {
 }
 
 export interface ConversaLista {
+  pendenciaReservadaEm?: string | null;
+  destino: DestinoAtendimento;
+  responsavelUsuarioId: string | null;
+  identidadeValida: boolean;
+  identidadeExpiraEm: string | null;
   id: string;
   integracaoWhatsAppId: string;
   pacienteId: string | null;
@@ -64,6 +69,7 @@ export interface ConversaLista {
 }
 
 export interface MensagemWhatsApp {
+  visibilidade: 'OriginalReservado' | 'EventoAdministrativo';
   id: string;
   direcao: 'Entrada' | 'Saida';
   tipoMensagem: string;
@@ -79,6 +85,11 @@ export interface ConversaDetalhe extends Omit<ConversaLista, 'previaUltimaMensag
   mensagens: MensagemWhatsApp[];
 }
 
+/** Contrato da fila administrativa: originais nunca pertencem a esta projeção. */
+export interface ConversaAdministrativa extends Omit<ConversaDetalhe, 'mensagens'> {
+  mensagens: Array<MensagemWhatsApp & { visibilidade: 'EventoAdministrativo' }>;
+}
+
 export interface ListarConversasFiltro {
   atendimentoHumanoNecessario?: boolean;
   pagina?: number;
@@ -86,12 +97,18 @@ export interface ListarConversasFiltro {
 }
 
 export const whatsappKeys = {
-  todos: ['whatsapp'] as const,
+  todos: ['whatsapp', 'recepcao-v2'] as const,
   integracao: () => [...whatsappKeys.todos, 'integracao'] as const,
   eventos: () => [...whatsappKeys.todos, 'eventos'] as const,
   conversas: (filtro: ListarConversasFiltro) =>
     [...whatsappKeys.todos, 'conversas', filtro] as const,
   conversa: (id: string) => [...whatsappKeys.todos, 'conversa', id] as const,
+  reservada: (id: string) => [...whatsappKeys.todos, 'reservada', id] as const,
+  reservadas: (filtro: ListarConversasFiltro) =>
+    [...whatsappKeys.todos, 'reservadas', filtro] as const,
+  solicitacoes: (destino: DestinoAtendimento) =>
+    [...whatsappKeys.todos, 'solicitacoes', destino] as const,
+  assistente: () => [...whatsappKeys.todos, 'assistente'] as const,
 };
 
 export async function obterIntegracaoWhatsApp({ signal }: { signal?: AbortSignal } = {}) {
@@ -153,9 +170,12 @@ export async function listarConversasWhatsApp(
 }
 
 export async function obterConversaWhatsApp(id: string, { signal }: { signal?: AbortSignal } = {}) {
-  const resposta = await requisicaoApi<RespostaApi<ConversaDetalhe>>(`/whatsapp/conversas/${id}`, {
-    signal,
-  });
+  const resposta = await requisicaoApi<RespostaApi<ConversaAdministrativa>>(
+    `/whatsapp/conversas/${id}`,
+    {
+      signal,
+    },
+  );
   return extrairDados(resposta, 'Não foi possível carregar a conversa.');
 }
 
@@ -201,13 +221,137 @@ export async function enviarMensagemConversa(id: string, conteudo: string) {
   return extrairDados(resposta, 'Não foi possível enviar a mensagem.');
 }
 
-export async function vincularPacienteConversa(id: string, pacienteId: string) {
+export async function vincularPacienteConversa(
+  id: string,
+  pacienteId: string,
+  metodo: string,
+  evidencia: string,
+) {
   const resposta = await requisicaoApi<RespostaApi<ConversaDetalhe>>(
     `/whatsapp/conversas/${id}/vincular-paciente`,
     {
       method: 'POST',
-      body: { pacienteId },
+      body: { pacienteId, metodo, evidencia },
     },
   );
   return extrairDados(resposta, 'Não foi possível vincular o paciente.');
+}
+
+export type DestinoAtendimento = 'Recepcao' | 'Psicologo';
+export type RespostaAdministrativa =
+  'SolicitacaoRecebida' | 'HorariosResposta' | 'RetomarAgenda' | 'ContatoPsicologo';
+export interface SolicitacaoAtendimento {
+  id: string;
+  conversaWhatsAppId: string;
+  destino: DestinoAtendimento;
+  estado: 'Pendente' | 'Assumido' | 'Concluido';
+  responsavelUsuarioId: string | null;
+  destinoIndisponivel: boolean;
+  criadoEm: string;
+}
+export interface PreferenciasAssistente {
+  autoatendimentoAtivo: boolean;
+  recepcaoHumanaAtiva: boolean;
+  equipeRecepcaoIds: string[];
+  complementoBoasVindas: string;
+  horariosRespostaHumana: string;
+  tiposAtendimentoIds: string[];
+  modalidades: Array<'Online' | 'Presencial' | 'Hibrido'>;
+  iaInterpretacaoAtiva: boolean;
+  limiteRequisicoesIa: number;
+}
+export interface ConfiguracaoAssistente extends PreferenciasAssistente {
+  iaDisponivel: boolean;
+  previaMensagemInicial: string;
+  versaoFluxo: number;
+}
+export async function obterConversaReservada(
+  id: string,
+  { signal }: { signal?: AbortSignal } = {},
+) {
+  return extrairDados(
+    await requisicaoApi<RespostaApi<ConversaDetalhe>>(`/whatsapp/conversas/${id}/reservada`, {
+      signal,
+    }),
+    'Não foi possível carregar os dados.',
+  );
+}
+
+export async function listarConversasReservadas(
+  filtro: ListarConversasFiltro,
+  { signal }: { signal?: AbortSignal } = {},
+) {
+  const params = new URLSearchParams();
+  aplicarPaginacaoAQuery(params, filtro);
+  return extrairDados(
+    await requisicaoApi<RespostaApi<ResultadoPaginado<ConversaLista>>>(
+      `/whatsapp/conversas/reservadas?${params}`,
+      { signal },
+    ),
+    'Não foi possível carregar a caixa reservada.',
+  );
+}
+
+export async function concluirPendenciaReservada(id: string, pendenciaReservadaEm: string) {
+  return extrairDados(
+    await requisicaoApi<RespostaApi<ConversaDetalhe>>(
+      `/whatsapp/conversas/${id}/reservada/concluir`,
+      { method: 'POST', body: { pendenciaReservadaEm } },
+    ),
+    'Não foi possível concluir a pendência reservada.',
+  );
+}
+export async function listarSolicitacoes(
+  destino: DestinoAtendimento,
+  { signal }: { signal?: AbortSignal } = {},
+) {
+  return extrairDados(
+    await requisicaoApi<RespostaApi<SolicitacaoAtendimento[]>>(
+      `/whatsapp/conversas/solicitacoes?destino=${destino}`,
+      { signal },
+    ),
+    'Não foi possível carregar os dados.',
+  );
+}
+export async function encaminharConversa(id: string, destino: DestinoAtendimento) {
+  return extrairDados(
+    await requisicaoApi<RespostaApi<ConversaDetalhe>>(`/whatsapp/conversas/${id}/encaminhar`, {
+      method: 'POST',
+      body: { destino },
+    }),
+    'Não foi possível encaminhar a conversa.',
+  );
+}
+export async function responderAdministrativamente(id: string, resposta: RespostaAdministrativa) {
+  return extrairDados(
+    await requisicaoApi<RespostaApi<MensagemWhatsApp>>(
+      `/whatsapp/conversas/${id}/resposta-administrativa`,
+      { method: 'POST', body: { resposta } },
+    ),
+    'Não foi possível enviar a resposta.',
+  );
+}
+export async function obterConfiguracaoAssistente({ signal }: { signal?: AbortSignal } = {}) {
+  return extrairDados(
+    await requisicaoApi<RespostaApi<ConfiguracaoAssistente>>('/whatsapp/assistente', { signal }),
+    'Não foi possível carregar os dados.',
+  );
+}
+export async function salvarConfiguracaoAssistente(preferencias: PreferenciasAssistente) {
+  return extrairDados(
+    await requisicaoApi<RespostaApi<ConfiguracaoAssistente>>('/whatsapp/assistente', {
+      method: 'PUT',
+      body: preferencias,
+    }),
+    'Não foi possível salvar as preferências.',
+  );
+}
+export async function restaurarConfiguracaoAssistente() {
+  return extrairDados(
+    await requisicaoApi<RespostaApi<ConfiguracaoAssistente>>(
+      '/whatsapp/assistente/restaurar-padroes',
+      { method: 'POST' },
+    ),
+    'Não foi possível restaurar as preferências.',
+  );
 }

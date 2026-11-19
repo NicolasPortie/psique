@@ -17,7 +17,7 @@ export function LinkNavegacao({ item, recolhido = false, aoNavegar }: LinkNavega
   const link = (
     <NavLink
       to={rota}
-      end={rota === '/painel'}
+      end={rota === '/painel' || rota === '/conversas'}
       onClick={aoNavegar}
       aria-label={recolhido ? rotulo : undefined}
       className={({ isActive }) =>

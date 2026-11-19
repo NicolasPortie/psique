@@ -465,11 +465,13 @@ Módulos futuros podem ser ativados conforme plano:
 
 ## 7. Visão Geral do Fluxo
 
-O funcionamento básico do sistema pode ser resumido assim:
+O funcionamento básico do sistema pode ser resumido assim. O consultório funciona inteiro pelo
+psicólogo e pela recepção, sem depender do chatbot; o assistente de WhatsApp é um canal complementar
+de agenda, que o paciente pode trocar por uma pessoa a qualquer momento.
 
 1. O psicólogo configura sua agenda e regras de atendimento.
-2. O paciente entra em contato pelo chatbot.
-3. O chatbot mostra os horários disponíveis.
+2. O paciente entra em contato pelo WhatsApp, ou o consultório agenda diretamente pela tela de agenda.
+3. Se usar o assistente, ele mostra os horários disponíveis.
 4. O paciente escolhe uma data e horário.
 5. O sistema cria o agendamento.
 6. O paciente recebe a confirmação ou aguarda aprovação.

@@ -93,3 +93,13 @@ Imagens: ver [`imagens.md`](imagens.md) (única foto, origem e como trocar).
 Dados de demonstração para conferir telas: `npm run seed:demo` (somente com API local). Para a demonstração não envelhecer, `npm run seed:demo -- --renovar` agenda a grade de novo a partir de hoje.
 
 Ícones do app instalável (PWA) saem de `public/favicon.svg` com `node scripts/gerar-icones.mjs`; o manifesto é `public/manifest.webmanifest`.
+
+## Conversas e assistente
+
+- `/conversas`: fila administrativa (assumir, devolver, finalizar, encaminhar, responder por opções
+  fechadas). Não mostra texto original; indica "Aguardando envio" sem alegar entrega.
+- `/conversas/reservadas`: caixa do psicólogo (somente acesso clínico), com leitura do original,
+  resposta, vínculo de identidade (método e evidência) e conclusão da pendência.
+- `/configuracoes/whatsapp`: abas Conexão e Assistente administrativo. A IA aparece como disponível ou
+  indisponível, sem expor chave ou modelo; restaurar padrões pede confirmação.
+

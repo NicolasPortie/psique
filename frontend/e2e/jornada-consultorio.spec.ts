@@ -5,6 +5,7 @@ import {
   chamarApi,
   entrar,
   garantirConta,
+  garantirGrade,
   horarioLivre,
   loginApi,
   observarConsole,
@@ -32,14 +33,7 @@ async function garantirTipo(request: Parameters<typeof loginApi>[0], token: stri
 }
 
 async function garantirHorarios(request: Parameters<typeof loginApi>[0], token: string) {
-  for (const dia of ['Segunda', 'Terca', 'Quarta', 'Quinta', 'Sexta']) {
-    await chamarApi(request, 'POST', '/agenda/horarios-disponiveis', token, {
-      diaSemana: dia,
-      horaInicio: '08:00:00',
-      horaFim: '18:00:00',
-      ativo: true,
-    });
-  }
+  await garantirGrade(request, token, '08:00:00', '18:00:00');
 }
 
 async function garantirIntegracao(request: Parameters<typeof loginApi>[0], token: string) {
@@ -188,62 +182,155 @@ test.describe('Jornada do consultório', () => {
     expect(semRuido(errosConsole), `Erros de console: ${semRuido(errosConsole).join(' | ')}`).toEqual([]);
   });
 
-  test('bot do WhatsApp: horários > agendar > cancelar com as regras da agenda', async ({ request }) => {
+  test('bot do WhatsApp: horários > revisão > confirmar agendamento > revisão > cancelar', async ({
+    request,
+  }) => {
     const token = await loginApi(request, conta.email, conta.senha);
     const telefone = `55119${String(Math.floor(10000000 + Math.random() * 89999999))}`;
-    const paciente = await chamarApi(request, 'POST', '/pacientes', token, { nomeCompleto: `QA Bot ${Date.now()}`, telefone });
+    const paciente = await chamarApi(request, 'POST', '/pacientes', token, {
+      nomeCompleto: `QA Bot ${Date.now()}`,
+      telefone,
+    });
     expect(paciente.ok()).toBeTruthy();
     const pacienteBotId = ((await paciente.json()).dados as { id: string }).id;
-
-    async function enviarAoBot(conteudo: string, sufixo: string) {
-      const resposta = await request.fetch(`${API}/whatsapp/bridge/eventos`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          'X-Psique-Bridge-Token': bridgeToken,
-        },
+    const tipoId = await garantirTipo(request, token);
+    const agenda = await chamarApi(request, 'GET', '/agenda/configuracoes', token);
+    const preferenciasAgenda = (await agenda.json()).dados as Record<string, unknown>;
+    expect(
+      (
+        await chamarApi(request, 'PUT', '/agenda/configuracoes', token, {
+          ...preferenciasAgenda,
+          permiteAgendamentoWhatsApp: true,
+          exigeJustificativaCancelamento: false,
+          antecedenciaCancelamentoHoras: 24,
+          confirmacaoAutomaticaConsulta: false,
+        })
+      ).ok(),
+    ).toBe(true);
+    const config = await chamarApi(request, 'GET', '/whatsapp/assistente', token);
+    const preferencias = (await config.json()).dados as Record<string, unknown>;
+    expect(
+      (
+        await chamarApi(request, 'PUT', '/whatsapp/assistente', token, {
+          ...preferencias,
+          tiposAtendimentoIds: [tipoId],
+          modalidades: ['Presencial'],
+        })
+      ).ok(),
+    ).toBe(true);
+    let conversaId = '';
+    let evento = 0;
+    async function enviarAoBot(conteudo: string) {
+      evento++;
+      const resposta = await request.post(`${API}/whatsapp/bridge/eventos`, {
+        headers: { 'X-Psique-Bridge-Token': bridgeToken },
         data: {
-          eventoExternoId: `qa-${Date.now()}-${sufixo}`,
+          eventoExternoId: `${telefone}-${evento}`,
           tipoEvento: 'mensagem.recebida',
           telefone,
-          nomeContato: 'QA Bot',
           conteudo,
-          mensagemExternaId: `qa-msg-${Date.now()}-${sufixo}`,
+          mensagemExternaId: `${telefone}-msg-${evento}`,
         },
       });
       expect(resposta.ok()).toBeTruthy();
-      return resposta.json();
+      conversaId = (await resposta.json()).dados.conversaId as string;
+      const detalhe = await chamarApi(request, 'GET', `/whatsapp/conversas/${conversaId}`, token);
+      const mensagens = (await detalhe.json()).dados.mensagens as Array<{
+        direcao: string;
+        conteudo: string;
+      }>;
+      return mensagens.filter((m) => m.direcao === 'Saida').at(-1)?.conteudo ?? '';
     }
-
-    await enviarAoBot('ola, quais horarios disponiveis?', 'h');
-
-    const horario = await horarioLivre(request, token, 45, 10, 0);
-    await enviarAoBot(`agendar ${horario.dma}`, 'a');
-
-    const inicio = new Date(horario.iso);
+    await enviarAoBot('MENU');
+    // O número cadastrado localiza candidatos, mas não autentica o paciente.
+    await enviarAoBot('agendar');
+    const antes = await chamarApi(
+      request,
+      'GET',
+      `/consultas?pacienteId=${pacienteBotId}&inicio=${new Date().toISOString()}&fim=${new Date(Date.now() + 22 * 86400000).toISOString()}`,
+      token,
+    );
+    expect((await antes.json()).dados).toHaveLength(0);
+    expect(
+      (
+        await chamarApi(
+          request,
+          'POST',
+          `/whatsapp/conversas/${conversaId}/vincular-paciente`,
+          token,
+          {
+            pacienteId: pacienteBotId,
+            metodo: 'Presencial',
+            evidencia: 'Conferência QA fictícia presencial',
+          },
+        )
+      ).ok(),
+    ).toBe(true);
+    expect(
+      (
+        await chamarApi(
+          request,
+          'POST',
+          `/whatsapp/conversas/${conversaId}/assumir-humano`,
+          token,
+          {},
+        )
+      ).ok(),
+    ).toBe(true);
+    expect(
+      (
+        await chamarApi(
+          request,
+          'POST',
+          `/whatsapp/conversas/${conversaId}/devolver-ao-assistente`,
+          token,
+        )
+      ).ok(),
+    ).toBe(true);
+    const horario = await horarioLivre(request, token, 3, 10, 0);
+    const data = horario.data.split('-').reverse().join('/');
+    await enviarAoBot('horarios');
+    await enviarAoBot('1');
+    await enviarAoBot(data);
+    const oferta = await enviarAoBot('manha');
+    expect(oferta).toContain('Escolha um horário disponível');
+    await enviarAoBot('1');
+    await enviarAoBot('agendar');
+    await enviarAoBot('1');
+    await enviarAoBot(data);
+    await enviarAoBot('manha');
+    const revisao = await enviarAoBot('1');
+    expect(revisao).toContain('CONFIRMAR');
+    expect(revisao).toContain('cancelamento com 24h');
+    const semConfirmar = await chamarApi(
+      request,
+      'GET',
+      `/consultas?pacienteId=${pacienteBotId}&inicio=${new Date().toISOString()}&fim=${new Date(Date.now() + 22 * 86400000).toISOString()}`,
+      token,
+    );
+    expect((await semConfirmar.json()).dados).toHaveLength(0);
+    expect(await enviarAoBot('CONFIRMAR')).toContain('aguardando aprovação');
+    await enviarAoBot('CONFIRMAR');
     const lista = await chamarApi(
       request,
       'GET',
-      `/consultas?inicio=${new Date(inicio.getTime() - 3600000).toISOString()}&fim=${new Date(inicio.getTime() + 55 * 60000).toISOString()}`,
+      `/consultas?pacienteId=${pacienteBotId}&inicio=${new Date().toISOString()}&fim=${new Date(Date.now() + 22 * 86400000).toISOString()}`,
       token,
     );
-    expect(lista.ok()).toBeTruthy();
     const consultas = (await lista.json()).dados as Array<{ id: string; status: string }>;
-    expect(consultas.length).toBeGreaterThan(0);
-
-    await enviarAoBot(`cancelar ${horario.dma}`, 'c');
+    expect(consultas).toHaveLength(1);
+    expect(consultas[0]!.status).toBe('AguardandoConfirmacao');
+    await enviarAoBot('cancelar');
+    const revisaoCancelar = await enviarAoBot('1');
+    expect(revisaoCancelar).toContain('Cancelar consulta');
+    expect(revisaoCancelar).toContain('CONFIRMAR');
+    const naoCancelada = await chamarApi(request, 'GET', `/consultas/${consultas[0]!.id}`, token);
+    expect((await naoCancelada.json()).dados.status).toBe('AguardandoConfirmacao');
+    await enviarAoBot('CONFIRMAR');
     const detalhe = await chamarApi(request, 'GET', `/consultas/${consultas[0]!.id}`, token);
-    expect(detalhe.ok()).toBeTruthy();
-    expect(((await detalhe.json()).dados as { status: string }).status).toBe('Cancelada');
-
-    const conversas = await chamarApi(request, 'GET', '/whatsapp/conversas', token);
-    expect(conversas.ok()).toBeTruthy();
-    const pagina = (await conversas.json()).dados as { itens: Array<{ id: string; pacienteId: string | null }>; total: number };
-    expect(pagina.total).toBeGreaterThan(0);
-    const conversa = pagina.itens.find((item) => item.pacienteId === pacienteBotId);
-    expect(conversa).toBeDefined();
-    const completa = await chamarApi(request, 'GET', `/whatsapp/conversas/${conversa!.id}`, token);
-    expect(((await completa.json()).dados as { mensagens: unknown[] }).mensagens.length).toBeGreaterThanOrEqual(6);
+    expect((await detalhe.json()).dados.status).toBe('Cancelada');
+    expect(
+      (await chamarApi(request, 'PUT', '/whatsapp/assistente', token, preferencias)).ok(),
+    ).toBe(true);
   });
 });

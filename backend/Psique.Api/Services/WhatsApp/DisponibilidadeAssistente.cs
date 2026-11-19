@@ -39,12 +39,14 @@ public sealed partial class BridgeWhatsAppService
                     var fim = slot.AddMinutes(duracao);
                     if (consultas.Any(c => c.InicioEm < fim && c.FimEm > slot)) continue;
                     if (bloqueios.Any(b => b.InicioEm < fim && b.FimEm > slot)) continue;
+                    if (livres.Contains(slot)) continue;
                     livres.Add(slot);
                     if (livres.Count >= limite) break;
                 }
                 if (livres.Count >= limite) break;
             }
         }
+        livres.Sort();
         return livres;
     }
 

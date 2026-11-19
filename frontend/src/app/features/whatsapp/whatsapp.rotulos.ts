@@ -32,3 +32,21 @@ const rotulosEvento: Record<string, string> = {
 export function rotuloEvento(tipoEvento: string) {
   return rotulosEvento[tipoEvento.trim().toLowerCase()] ?? tipoEvento;
 }
+
+export const rotulosDestino = { Recepcao: 'Recepção', Psicologo: 'Psicólogo' };
+export const estadosSolicitacao: Record<string, DescricaoEstado> = {
+  Pendente: { rotulo: 'Aguardando pessoa', tom: 'aviso', marca: 'meio' },
+  Assumido: { rotulo: 'Assumido', tom: 'acento', marca: 'cheio' },
+  Concluido: { rotulo: 'Concluído', tom: 'sucesso', marca: 'check' },
+};
+export const respostasAdministrativas = {
+  SolicitacaoRecebida: 'Confirmar recebimento do pedido',
+  HorariosResposta: 'Informar horários de resposta humana',
+  RetomarAgenda: 'Retomar o autoatendimento de agenda',
+  ContatoPsicologo: 'Encaminhar contato ao psicólogo',
+};
+
+export const estadosPendenciaReservada: Record<'Pendente' | 'Concluida', DescricaoEstado> = {
+  Pendente: { rotulo: 'Aguardando psicólogo', tom: 'aviso', marca: 'meio' },
+  Concluida: { rotulo: 'Histórico reservado', tom: 'neutro', marca: 'anel' },
+};

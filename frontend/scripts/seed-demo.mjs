@@ -221,8 +221,8 @@ async function main() {
   });
   // Todos os dias têm horário para que a demonstração tenha movimento seja qual for o dia de hoje.
   for (const diaSemana of ['Domingo', 'Segunda', 'Terca', 'Quarta', 'Quinta', 'Sexta', 'Sabado']) {
-    await chamar('POST', '/agenda/horarios-disponiveis', { diaSemana, horaInicio: '08:00:00', horaFim: '12:00:00', ativo: true });
-    await chamar('POST', '/agenda/horarios-disponiveis', { diaSemana, horaInicio: '14:00:00', horaFim: '19:00:00', ativo: true });
+    await chamar('POST', '/agenda/horarios-disponiveis', { diaSemana, horaInicio: '08:00:00', horaFim: '12:00:00', ativo: true }, { tolerar: true });
+    await chamar('POST', '/agenda/horarios-disponiveis', { diaSemana, horaInicio: '14:00:00', horaFim: '19:00:00', ativo: true }, { tolerar: true });
   }
 
   const tipos = {};

@@ -40,3 +40,18 @@ _Evitar_: assinatura SaaS.
 
 **Bridge**: integracao que transporta mensagens administrativas de WhatsApp.
 _Evitar_: terapeuta virtual.
+
+**Fila administrativa**: solicitacoes de WhatsApp destinadas a recepcao, em forma estruturada, sem o texto
+livre original. _Evitar_: caixa de entrada, chat.
+
+**Caixa reservada**: mensagens livres de pacientes, visiveis somente ao acesso clinico do psicologo.
+_Evitar_: fila de recepcao.
+
+**Pendencia reservada**: aviso duravel de que ha mensagem livre a ler na caixa reservada; independe do destino
+administrativo da conversa e so termina quando o psicologo a conclui.
+
+**Verificacao de identidade**: vinculo entre uma conversa e um paciente feito pelo psicologo, com metodo e
+evidencia registrados e validade limitada. O telefone sozinho nao autentica. _Evitar_: reconhecimento por telefone.
+
+**Assistente administrativo**: automacao de WhatsApp para agenda e confirmacoes, identificada como automatica,
+sem atendimento psicologico; interpretacao por IA e opcional e desligada por padrao.

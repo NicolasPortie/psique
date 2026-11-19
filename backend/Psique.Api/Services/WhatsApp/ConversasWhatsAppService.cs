@@ -1,4 +1,4 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 using Psique.Api.Data;
 using Psique.Api.DTOs.WhatsApp;
 using Psique.Api.Models;
@@ -82,6 +82,7 @@ public sealed partial class ConversasWhatsAppService(
             .SingleOrDefaultAsync(item => item.Id == id && item.ContaPsicologoId == contaId, cancellationToken)
             ?? throw new RegraNegocioException("Conversa não encontrada.", StatusCodes.Status404NotFound);
         await AutorizarDestinoAsync(usuarioId, contaId, conversa, cancellationToken);
+        ValidarResponsavel(conversa, usuarioId);
 
         var paciente = await dbContext.Pacientes.Include(p => p.Contatos).SingleOrDefaultAsync(
             item => item.Id == request.PacienteId &&
@@ -132,6 +133,7 @@ public sealed partial class ConversasWhatsAppService(
             .SingleOrDefaultAsync(item => item.Id == id && item.ContaPsicologoId == contaId, cancellationToken)
             ?? throw new RegraNegocioException("Conversa não encontrada.", StatusCodes.Status404NotFound);
         await AutorizarDestinoAsync(usuarioId, contaId, conversa, cancellationToken);
+        ValidarResponsavel(conversa, usuarioId);
 
         if (conversa.Status is StatusConversaWhatsApp.Finalizada or StatusConversaWhatsApp.Bloqueada)
             throw new RegraNegocioException("Esta conversa já foi encerrada.");
@@ -188,6 +190,7 @@ public sealed partial class ConversasWhatsAppService(
             .SingleOrDefaultAsync(item => item.Id == id && item.ContaPsicologoId == contaId, cancellationToken)
             ?? throw new RegraNegocioException("Conversa não encontrada.", StatusCodes.Status404NotFound);
         await AutorizarDestinoAsync(usuarioId, contaId, conversa, cancellationToken);
+        ValidarResponsavel(conversa, usuarioId);
 
         if (conversa.Status != StatusConversaWhatsApp.AtendimentoHumano)
             throw new RegraNegocioException("Esta conversa não está com a equipe.");
@@ -231,6 +234,7 @@ public sealed partial class ConversasWhatsAppService(
             .SingleOrDefaultAsync(item => item.Id == id && item.ContaPsicologoId == contaId, cancellationToken)
             ?? throw new RegraNegocioException("Conversa não encontrada.", StatusCodes.Status404NotFound);
         await AutorizarDestinoAsync(usuarioId, contaId, conversa, cancellationToken);
+        ValidarResponsavel(conversa, usuarioId);
 
         var anterior = conversa.Status;
         conversa.Status = status;
@@ -286,6 +290,7 @@ public sealed partial class ConversasWhatsAppService(
             .SingleOrDefaultAsync(item => item.Id == conversaId && item.ContaPsicologoId == contaId, cancellationToken)
             ?? throw new RegraNegocioException("Conversa não encontrada.", StatusCodes.Status404NotFound);
         await AutorizarDestinoAsync(usuarioId, contaId, conversa, cancellationToken);
+        ValidarResponsavel(conversa, usuarioId);
 
         if (conversa.Status is StatusConversaWhatsApp.Finalizada or StatusConversaWhatsApp.Bloqueada)
             throw new RegraNegocioException("Não é possível enviar mensagem em conversa encerrada.");

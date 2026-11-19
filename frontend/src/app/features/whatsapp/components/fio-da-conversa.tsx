@@ -5,7 +5,7 @@ import { formatarDataHora, formatarHora, mesmoDia } from '../../../core/formatac
 import type { MensagemWhatsApp } from '../whatsapp.api';
 
 const rotulosStatusMensagem: Record<string, string> = {
-  Pendente: 'Enviando',
+  Pendente: 'Aguardando envio',
   Enviada: 'Enviada',
   Entregue: 'Entregue',
   Lida: 'Lida',

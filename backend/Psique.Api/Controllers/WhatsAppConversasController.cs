@@ -15,6 +15,16 @@ namespace Psique.Api.Controllers;
 public sealed class WhatsAppConversasController(IConversasWhatsAppService conversasService) : ControllerAutenticadoBase
 {
     [Authorize(Policy = Politicas.AcessoClinico)]
+    [HttpGet("reservadas")]
+    public async Task<IActionResult> ListarReservadas([FromQuery] int pagina = 1, [FromQuery] int tamanhoPagina = 20, CancellationToken ct = default) =>
+        Ok(RespostaApi<ResultadoPaginado<ConversaWhatsAppListaResponse>>.ComSucesso(await conversasService.ListarReservadasAsync(ObterUsuarioId(), ObterContaPsicologoId(), pagina, tamanhoPagina, ct)));
+
+    [Authorize(Policy = Politicas.AcessoClinico)]
+    [HttpPost("{id:guid}/reservada/concluir")]
+    public async Task<IActionResult> ConcluirReservada(Guid id, ConcluirPendenciaReservadaRequest request, CancellationToken ct) =>
+        Ok(RespostaApi<ConversaWhatsAppDetalheResponse>.ComSucesso(await conversasService.ConcluirReservadaAsync(ObterUsuarioId(), ObterContaPsicologoId(), id, request, Ip(), Ua(), ct)));
+
+    [Authorize(Policy = Politicas.AcessoClinico)]
     [HttpGet("{id:guid}/reservada")]
     public async Task<IActionResult> ObterReservada(Guid id, CancellationToken ct) =>
         Ok(RespostaApi<ConversaWhatsAppDetalheResponse>.ComSucesso(await conversasService.ObterReservadaAsync(ObterUsuarioId(), ObterContaPsicologoId(), id, Ip(), Ua(), ct)));

@@ -8,6 +8,16 @@ namespace Psique.Api.Services.WhatsApp;
 /// <summary>Compõe pendência e notificações na unidade de persistência do chamador, sem salvar separadamente.</summary>
 public static class EncaminhamentoWhatsApp
 {
+    public static async Task RegistrarPendenciaReservadaAsync(AppDbContext db, ConversaWhatsApp conversa, CancellationToken ct)
+    {
+        var anterior = conversa.PendenciaReservadaEm;
+        var agora = DateTimeOffset.UtcNow;
+        conversa.PendenciaReservadaEm = anterior >= agora ? anterior.Value.AddTicks(1) : agora;
+        // A notificação acompanha o mesmo SaveChanges da entrada; não altera destino ou responsável.
+        foreach (var usuario in await ElegiveisAsync(db, conversa.ContaPsicologoId, DestinoAtendimento.Psicologo, ct))
+            db.Notificacoes.Add(new() { Id = Guid.NewGuid(), ContaPsicologoId = conversa.ContaPsicologoId, UsuarioId = usuario.Id, Tipo = "whatsapp", Titulo = "Nova mensagem reservada", Mensagem = "Há uma mensagem pendente na caixa reservada." });
+    }
+
     public static async Task RegistrarAsync(AppDbContext db, ConversaWhatsApp conversa, DestinoAtendimento destino, CancellationToken ct)
     {
         var equipe = await ElegiveisAsync(db, conversa.ContaPsicologoId, destino, ct);
@@ -17,6 +27,8 @@ public static class EncaminhamentoWhatsApp
             destino = DestinoAtendimento.Psicologo;
             equipe = await ElegiveisAsync(db, conversa.ContaPsicologoId, destino, ct);
         }
+        if (destino == DestinoAtendimento.Psicologo)
+            await RegistrarPendenciaReservadaAsync(db, conversa, ct);
         var abertas = await db.SolicitacoesAtendimento.Where(s => s.ContaPsicologoId == conversa.ContaPsicologoId && s.ConversaWhatsAppId == conversa.Id && s.Estado != EstadoSolicitacaoAtendimento.Concluido).ToArrayAsync(ct);
 
         conversa.Destino = destino;

@@ -53,7 +53,10 @@ export const gruposNavegacao: GrupoNavegacao[] = [
   {
     id: 'clinico',
     rotulo: 'Clínico',
-    itens: [{ rota: '/documentos', rotulo: 'Documentos', icone: FileText, clinico: true }],
+    itens: [
+      { rota: '/conversas/reservadas', rotulo: 'Caixa reservada', icone: MessagesSquare, clinico: true },
+      { rota: '/documentos', rotulo: 'Documentos', icone: FileText, clinico: true },
+    ],
   },
   {
     id: 'consultorio',

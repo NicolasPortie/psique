@@ -17,13 +17,16 @@ export async function chamarApi(request: APIRequestContext, metodo: string, cami
 
 /**
  * Cria a conta de teste pelo mesmo fluxo do cadastro: código por e-mail, comprovante e criação. Com a API em
- * Development e sem SMTP, o código é sempre 123456. Conta já existente (400/409/422) ou limite horário (429)
- * são aceitos: o login seguinte confirma.
+ * Development e sem SMTP, o código é sempre 123456. Conta já existente (400/409/422) é aceita: o login confirma. Limite horário (429) falha explicitamente.
  */
 export async function garantirConta(request: APIRequestContext, conta: { nomeCompleto: string; email: string; crp: string; senha: string }) {
+  // Conta já existente: o login confirma e dispensa o código por e-mail (e o limite horário de cadastro).
+  const existente = await chamarApi(request, 'POST', '/autenticacao/login', undefined, { email: conta.email, senha: conta.senha });
+  if (existente.ok()) return completarPerfilProfissional(request, conta);
   const solicitacao = await chamarApi(request, 'POST', '/autenticacao/cadastro/codigo', undefined, { email: conta.email });
   if (!solicitacao.ok()) {
-    if ([400, 409, 422, 429].includes(solicitacao.status())) return completarPerfilProfissional(request, conta);
+    // 429 sem conta utilizável não é "conta existente": falha explícita em vez de seguir sem login.
+    if ([400, 409, 422].includes(solicitacao.status())) return completarPerfilProfissional(request, conta);
     throw new Error(`Pedido de código de teste falhou (${solicitacao.status()}): ${await solicitacao.text()}`);
   }
   const { identificador } = (await solicitacao.json()).dados as { identificador: string };
@@ -35,7 +38,7 @@ export async function garantirConta(request: APIRequestContext, conta: { nomeCom
   if (!confirmacao.ok()) throw new Error(`Confirmação de e-mail de teste falhou (${confirmacao.status()}): ${await confirmacao.text()}`);
   const { tokenEmail } = (await confirmacao.json()).dados as { tokenEmail: string };
   const resposta = await chamarApi(request, 'POST', '/autenticacao/cadastro', undefined, { ...conta, aceitouTermos: true, tokenEmail });
-  if (!resposta.ok() && ![400, 409, 422, 429].includes(resposta.status())) {
+  if (!resposta.ok() && ![400, 409, 422].includes(resposta.status())) {
     throw new Error(`Cadastro de teste falhou (${resposta.status()}): ${await resposta.text()}`);
   }
   await completarPerfilProfissional(request, conta);
@@ -54,6 +57,30 @@ async function completarPerfilProfissional(request: APIRequestContext, conta: { 
   if (situacao.ok() && !((await situacao.json()).dados as { pendente: boolean }).pendente) return;
   const salvo = await chamarApi(request, 'PUT', '/dados-profissionais', token, { nomeProfissional: conta.nomeCompleto, crp: conta.crp });
   if (!salvo.ok()) throw new Error(`Perfil profissional de teste falhou (${salvo.status()}): ${await salvo.text()}`);
+}
+
+/**
+ * Garante atendimento nos dias úteis entre `inicio` e `fim`. A API recusa faixas ativas sobrepostas, então uma
+ * faixa já existente é ampliada (PUT) em vez de duplicada; assim a ordem das suítes não importa.
+ */
+export async function garantirGrade(request: APIRequestContext, token: string, inicio: string, fim: string) {
+  const existentes = ((await (await chamarApi(request, 'GET', '/agenda/horarios-disponiveis', token)).json()).dados ?? []) as Array<{ id: string; diaSemana: string; horaInicio: string; horaFim: string; ativo: boolean }>;
+  for (const diaSemana of ['Segunda', 'Terca', 'Quarta', 'Quinta', 'Sexta']) {
+    const atual = existentes.filter((h) => h.ativo && h.diaSemana === diaSemana);
+    const corpo = { diaSemana, horaInicio: inicio, horaFim: fim, ativo: true };
+    if (atual.length === 0) {
+      const criado = await chamarApi(request, 'POST', '/agenda/horarios-disponiveis', token, corpo);
+      expect(criado.ok(), await criado.text()).toBeTruthy();
+      continue;
+    }
+    // Fica uma faixa só, cobrindo o intervalo pedido e o que já havia.
+    const [primeira, ...demais] = atual;
+    const ini = [inicio, ...atual.map((h) => h.horaInicio)].sort()[0];
+    const final = [fim, ...atual.map((h) => h.horaFim)].sort().at(-1)!;
+    for (const extra of demais) await chamarApi(request, 'PUT', `/agenda/horarios-disponiveis/${extra.id}`, token, { diaSemana, horaInicio: extra.horaInicio, horaFim: extra.horaFim, ativo: false });
+    const ok = await chamarApi(request, 'PUT', `/agenda/horarios-disponiveis/${primeira.id}`, token, { ...corpo, horaInicio: ini, horaFim: final });
+    expect(ok.ok(), await ok.text()).toBeTruthy();
+  }
 }
 
 export async function loginApi(request: APIRequestContext, email: string, senha: string) {
@@ -127,9 +154,7 @@ export async function horarioLivre(request: APIRequestContext, token: string, di
  * (lista, agenda, financeiro e documentos), útil para verificações visuais e de acessibilidade.
  */
 export async function semearDadosBasicos(request: APIRequestContext, token: string) {
-  for (const dia of ['Segunda', 'Terca', 'Quarta', 'Quinta', 'Sexta']) {
-    await chamarApi(request, 'POST', '/agenda/horarios-disponiveis', token, { diaSemana: dia, horaInicio: '08:00:00', horaFim: '18:00:00', ativo: true });
-  }
+  await garantirGrade(request, token, '08:00:00', '18:00:00');
   const paciente = await chamarApi(request, 'POST', '/pacientes', token, { nomeCompleto: `Paciente Semente ${Date.now()}`, whatsApp: '11988887777', email: 'semente@exemplo.com.br' });
   expect(paciente.ok()).toBeTruthy();
   const pacienteId = ((await paciente.json()).dados as { id: string }).id;

@@ -145,6 +145,13 @@ public sealed partial class BridgeWhatsAppService
                         }
                     }
                 }
+                else if (texto.Length > 0 && !texto.All(char.IsAsciiDigit))
+                {
+                    estado.ConfirmacaoId = null;
+                    sessao.EtapaAtual = "destino";
+                    await Encaminhar(DestinoAtendimento.Psicologo);
+                    return;
+                }
                 else resposta = "Para autorizar somente a ação revisada, responda CONFIRMAR. Para desistir, MENU.";
             }
             else
@@ -152,6 +159,7 @@ public sealed partial class BridgeWhatsAppService
                 // A interpretação não recebe nomes, identificadores, consultas nem o histórico. Só propõe slots.
                 if (acao is null && !EntradaLocalDaEtapa(texto, sessao.EtapaAtual) && config.IaInterpretacaoAtiva && interpretacao is not null)
                 {
+                    await EncaminhamentoWhatsApp.RegistrarPendenciaReservadaAsync(dbContext, conversa, ct);
                     var proposta = await interpretacao.InterpretarAsync(contaId, conteudo ?? "", sessao.EtapaAtual ?? "destino", config.LimiteRequisicoesIa, ct);
                     if (proposta is not null)
                     {
@@ -278,7 +286,12 @@ public sealed partial class BridgeWhatsAppService
         async Task Encaminhar(DestinoAtendimento destino, string? motivo = null)
         {
             var destinoEfetivo = destino == DestinoAtendimento.Recepcao && !recepcao ? DestinoAtendimento.Psicologo : destino;
-            if (motivo is null && await dbContext.SolicitacoesAtendimento.AnyAsync(s => s.ContaPsicologoId == contaId && s.ConversaWhatsAppId == conversa.Id && s.Destino == destinoEfetivo && s.Estado != EstadoSolicitacaoAtendimento.Concluido, ct)) { SalvarEstado(); return; }
+            if (motivo is null && await dbContext.SolicitacoesAtendimento.AnyAsync(s => s.ContaPsicologoId == contaId && s.ConversaWhatsAppId == conversa.Id && s.Destino == destinoEfetivo && s.Estado != EstadoSolicitacaoAtendimento.Concluido, ct))
+            {
+                if (destinoEfetivo == DestinoAtendimento.Psicologo)
+                    await EncaminhamentoWhatsApp.RegistrarPendenciaReservadaAsync(dbContext, conversa, ct);
+                estado.ConfirmacaoId = null; sessao.EtapaAtual = "destino"; SalvarEstado(); return;
+            }
             // O texto e a saída livre do provedor nunca se tornam eventos administrativos.
             await EncaminhamentoWhatsApp.RegistrarAsync(dbContext, conversa, destino, ct);
             estado.ConfirmacaoId = null; sessao.EtapaAtual = "destino"; SalvarEstado();

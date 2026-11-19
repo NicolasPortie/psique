@@ -62,6 +62,8 @@ public sealed class PrivacidadeConversasMigracaoTests
                 INSERT INTO SessoesBot (Id, ContaPsicologoId, ConversaWhatsAppId, IntencaoAtual, Status, ExpiraEm, CriadoEm)
                 VALUES ({sessao}, {conta}, {conversa}, 'agendar_consulta', 'Aberta', DATEADD(hour, 1, SYSDATETIMEOFFSET()), SYSDATETIMEOFFSET());
                 """);
+            await migrator.MigrateAsync("20261102041142_RecepcaoAdministrativaSegura");
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE ConversasWhatsApp SET Destino = 'Recepcao', Status = 'Finalizada' WHERE Id = {conversa}");
             await migrator.MigrateAsync();
             var mensagens = await db.MensagensWhatsApp.ToArrayAsync();
             Assert.All(mensagens, m => Assert.Equal(VisibilidadeMensagem.OriginalReservado, m.Visibilidade));
@@ -71,6 +73,7 @@ public sealed class PrivacidadeConversasMigracaoTests
             var pendencia = await db.SolicitacoesAtendimento.SingleAsync();
             Assert.Equal(DestinoAtendimento.Psicologo, pendencia.Destino);
             Assert.Equal(EstadoSolicitacaoAtendimento.Pendente, pendencia.Estado);
+            Assert.NotNull((await db.ConversasWhatsApp.SingleAsync()).PendenciaReservadaEm);
             Assert.Contains(await db.LogsAuditoria.ToArrayAsync(), l => l.TipoAcao == "CortePrivacidadeWhatsAppV2");
         }
         finally { await banco.DisposeAsync(); }

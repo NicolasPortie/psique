@@ -551,6 +551,9 @@ namespace Psique.Api.Data.Migrations
                     b.Property<Guid?>("PacienteId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("PendenciaReservadaEm")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<Guid?>("ResponsavelUsuarioId")
                         .HasColumnType("uniqueidentifier");
 

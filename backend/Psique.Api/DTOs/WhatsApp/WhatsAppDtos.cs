@@ -71,7 +71,8 @@ public sealed record ConversaWhatsAppListaResponse(
     DestinoAtendimento Destino = DestinoAtendimento.Psicologo,
     Guid? ResponsavelUsuarioId = null,
     bool IdentidadeValida = false,
-    DateTimeOffset? IdentidadeExpiraEm = null);
+    DateTimeOffset? IdentidadeExpiraEm = null,
+    DateTimeOffset? PendenciaReservadaEm = null);
 
 public sealed record MensagemWhatsAppResponse(
     Guid Id,
@@ -101,7 +102,13 @@ public sealed record ConversaWhatsAppDetalheResponse(
     DestinoAtendimento Destino = DestinoAtendimento.Psicologo,
     Guid? ResponsavelUsuarioId = null,
     bool IdentidadeValida = false,
-    DateTimeOffset? IdentidadeExpiraEm = null);
+    DateTimeOffset? IdentidadeExpiraEm = null,
+    DateTimeOffset? PendenciaReservadaEm = null);
+
+public sealed class ConcluirPendenciaReservadaRequest
+{
+    [Required] public DateTimeOffset? PendenciaReservadaEm { get; init; }
+}
 
 public sealed class FiltroConversaWhatsAppRequest
 {

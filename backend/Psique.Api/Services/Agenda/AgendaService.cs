@@ -138,6 +138,9 @@ public sealed class AgendaService(
     {
         await autorizacao.ObterUsuarioAtivoAsync(usuarioId, contaId, ct);
         if (request.HoraFim <= request.HoraInicio) throw new RegraNegocioException("O horário final deve ser posterior ao horário inicial.");
+        if (request.Ativo && await dbContext.HorariosDisponiveis.AnyAsync(x => x.ContaPsicologoId == contaId && x.Ativo && x.DiaSemana == request.DiaSemana && x.Id != id
+                && x.HoraInicio < request.HoraFim && x.HoraFim > request.HoraInicio, ct))
+            throw new RegraNegocioException("Já existe um horário de atendimento ativo que se sobrepõe a esta faixa neste dia.", StatusCodes.Status409Conflict);
         var horario = id is null ? new HorarioDisponivel { Id = Guid.NewGuid(), ContaPsicologoId = contaId } : await ObterHorarioAsync(contaId, id.Value, ct);
         var antes = id is null ? null : Mapear(horario);
         horario.DiaSemana = request.DiaSemana; horario.HoraInicio = request.HoraInicio; horario.HoraFim = request.HoraFim; horario.Ativo = request.Ativo; horario.AtualizadoEm = DateTimeOffset.UtcNow;

@@ -11,6 +11,55 @@ namespace Psique.Api.Tests;
 
 public sealed class PrivacidadeConversasTests
 {
+    [Fact]
+    public async Task CaixaReservada_IndependeDeDestinoEConclusaoAdministrativaEMantemHistorico()
+    {
+        await using var db = CriarDb();
+        var (psicologo, conversa) = await Semear(db);
+        var recepcao = new Usuario { Id = Guid.NewGuid(), ContaPsicologoId = psicologo.ContaPsicologoId, Perfil = PerfilUsuario.Recepcionista, Email = "recepcao@exemplo.com" };
+        db.Add(recepcao);
+        db.Add(new ConfiguracaoAssistente { Id = Guid.NewGuid(), ContaPsicologoId = psicologo.ContaPsicologoId, RecepcaoHumanaAtiva = true, EquipeRecepcaoIds = recepcao.Id.ToString() });
+        await db.SaveChangesAsync();
+        var service = CriarService(db);
+        await service.EncaminharAsync(psicologo.Id, psicologo.ContaPsicologoId, conversa.Id, DestinoAtendimento.Psicologo, null, null, default);
+        await service.EncaminharAsync(psicologo.Id, psicologo.ContaPsicologoId, conversa.Id, DestinoAtendimento.Recepcao, null, null, default);
+        await service.AssumirAtendimentoHumanoAsync(recepcao.Id, recepcao.ContaPsicologoId, conversa.Id, new(), null, null, default);
+        var item = Assert.Single((await service.ListarReservadasAsync(psicologo.Id, psicologo.ContaPsicologoId, 1, 20, default)).Itens);
+        Assert.NotNull(item.PendenciaReservadaEm); Assert.Null(item.PreviaUltimaMensagem);
+        Assert.Null((await service.ObterAsync(recepcao.Id, recepcao.ContaPsicologoId, conversa.Id, default)).PendenciaReservadaEm);
+        await service.AlterarStatusAsync(recepcao.Id, recepcao.ContaPsicologoId, conversa.Id, StatusConversaWhatsApp.Finalizada, null, null, default);
+        var detalhe = await service.ObterReservadaAsync(psicologo.Id, psicologo.ContaPsicologoId, conversa.Id, null, null, default);
+        Assert.NotNull(detalhe.PendenciaReservadaEm);
+        Assert.Equal(409, (await Assert.ThrowsAsync<RegraNegocioException>(() => service.ConcluirReservadaAsync(psicologo.Id, psicologo.ContaPsicologoId, conversa.Id, new() { PendenciaReservadaEm = detalhe.PendenciaReservadaEm!.Value.AddSeconds(-1) }, null, null, default))).StatusCode);
+        await service.ConcluirReservadaAsync(psicologo.Id, psicologo.ContaPsicologoId, conversa.Id, new() { PendenciaReservadaEm = detalhe.PendenciaReservadaEm }, null, null, default);
+        Assert.Null(Assert.Single((await service.ListarReservadasAsync(psicologo.Id, psicologo.ContaPsicologoId, 1, 20, default)).Itens).PendenciaReservadaEm);
+        Assert.Contains((await service.ObterReservadaAsync(psicologo.Id, psicologo.ContaPsicologoId, conversa.Id, null, null, default)).Mensagens, m => m.Conteudo == "relato íntimo");
+        Assert.Equal(403, (await Assert.ThrowsAsync<RegraNegocioException>(() => service.ListarReservadasAsync(recepcao.Id, recepcao.ContaPsicologoId, 1, 20, default))).StatusCode);
+        var (outraConta, _) = await Semear(db);
+        Assert.DoesNotContain((await service.ListarReservadasAsync(outraConta.Id, outraConta.ContaPsicologoId, 1, 20, default)).Itens, c => c.Id == conversa.Id);
+    }
+    [Theory]
+    [InlineData("encaminhar")]
+    [InlineData("devolver")]
+    [InlineData("finalizar")]
+    [InlineData("bloquear")]
+    public async Task OutroResponsavel_NaoPodeEncerrarOuTransferirAtendimento(string acao)
+    {
+        await using var db = CriarDb();
+        var (usuario, conversa) = await Semear(db);
+        conversa.ResponsavelUsuarioId = Guid.NewGuid();
+        conversa.Status = StatusConversaWhatsApp.AtendimentoHumano;
+        await db.SaveChangesAsync();
+        var service = CriarService(db);
+        var erro = await Assert.ThrowsAsync<RegraNegocioException>(() => acao switch
+        {
+            "encaminhar" => service.EncaminharAsync(usuario.Id, usuario.ContaPsicologoId, conversa.Id, DestinoAtendimento.Psicologo, null, null, default),
+            "devolver" => service.DevolverAoAssistenteAsync(usuario.Id, usuario.ContaPsicologoId, conversa.Id, null, null, default),
+            _ => service.AlterarStatusAsync(usuario.Id, usuario.ContaPsicologoId, conversa.Id, acao == "finalizar" ? StatusConversaWhatsApp.Finalizada : StatusConversaWhatsApp.Bloqueada, null, null, default)
+        });
+        Assert.Equal(409, erro.StatusCode);
+        Assert.Equal(StatusConversaWhatsApp.AtendimentoHumano, conversa.Status);
+    }
     [Theory]
     [InlineData(PerfilUsuario.Recepcionista)]
     [InlineData(PerfilUsuario.Administrador)]

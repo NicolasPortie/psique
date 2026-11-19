@@ -215,7 +215,13 @@ e defina o canal de contato antes de operar comercialmente.**
 E-mail exige SMTP configurado; WhatsApp exige Bridge externo para entrega.
 O transporte implementado é Evolution API v2. Sem uma instância conectada, o
 sistema não simula envio. Consulte o [guia da integração](docs/05-operacao/WHATSAPP_EVOLUTION.md).
-O bot é administrativo e encaminha mensagens sensíveis ao atendimento humano.
+O assistente é administrativo e se identifica como automático. Mensagens livres de pacientes ficam
+em uma caixa reservada ao psicólogo (acesso clínico); a recepção trabalha só com solicitações
+estruturadas. A identidade do paciente é validada pelo psicólogo, não pelo telefone. A interpretação
+por IA é opcional, desligada por padrão e exige `Assistente__Ia__Chave` e `Assistente__Ia__Modelo`
+no servidor; `store:false` não significa retenção zero no provedor, e nenhuma chamada real foi
+homologada. Detalhes em [chatbot](docs/03-modelagem/05-whatsapp-chatbot.md) e
+[segurança](docs/03-modelagem/04-seguranca-privacidade.md).
 
 Planos comerciais, cobrança SaaS, portal do paciente e integrações financeiras
 pertencem às fases futuras descritas em [MVP e fases](docs/03-modelagem/07-mvp-e-fases.md).

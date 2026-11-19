@@ -9,6 +9,7 @@ public class ConversaWhatsApp : EntidadeDaConta
     public Guid IntegracaoWhatsAppId { get; set; }
     public DestinoAtendimento Destino { get; set; } = DestinoAtendimento.Psicologo;
     public Guid? ResponsavelUsuarioId { get; set; }
+    public DateTimeOffset? PendenciaReservadaEm { get; set; }
     public DateTimeOffset? IdentidadeValidadaEm { get; set; }
     public DateTimeOffset? IdentidadeUltimaAtividadeEm { get; set; }
     [Cifrado] public string? MetodoValidacaoIdentidade { get; set; }
