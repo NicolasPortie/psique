@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -10,6 +10,7 @@ import { Botao } from '../../../components/ui/botao';
 import { Campo, Entrada } from '../../../components/ui/campo';
 import { Dialogo } from '../../../components/ui/dialogo';
 import { mensagemDeErro } from '../../../core/erros/mensagem-de-erro';
+import { formatarTelefone } from '../../../core/formatacao/pessoas';
 import {
   alterarPerfilUsuario,
   atualizarUsuario,
@@ -37,6 +38,7 @@ export function DialogoEditarUsuario({ usuario, aoFechar }: DialogoUsuarioProps)
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<FormularioEdicao>({
     resolver: zodResolver(schemaEdicao),
@@ -93,10 +95,19 @@ export function DialogoEditarUsuario({ usuario, aoFechar }: DialogoUsuarioProps)
         onSubmit={(evento) => void handleSubmit((valores) => salvar.mutate(valores))(evento)}
       >
         <Campo rotulo="Nome completo" erro={errors.nomeCompleto?.message}>
-          <Entrada {...register('nomeCompleto')} />
+          <Entrada placeholder="Ex.: Marina Prado" {...register('nomeCompleto')} />
         </Campo>
         <Campo rotulo="Telefone" opcional>
-          <Entrada type="tel" {...register('telefone')} />
+          <Entrada
+            type="tel"
+            inputMode="tel"
+            maxLength={15}
+            placeholder="(00) 00000-0000"
+            {...register('telefone', {
+              onChange: (evento: ChangeEvent<HTMLInputElement>) =>
+                setValue('telefone', formatarTelefone(evento.target.value)),
+            })}
+          />
         </Campo>
         {salvar.isError ? (
           <Aviso tom="perigo">

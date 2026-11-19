@@ -248,10 +248,10 @@ export default function DocumentoDetalhePage() {
             <Selecao opcoes={tiposEntrega} {...register('tipoEntrega')} />
           </Campo>
           <Campo rotulo="Destinatário" opcional erro={errors.destinatario?.message}>
-            <Entrada {...register('destinatario')} />
+            <Entrada placeholder="Ex.: RH da empresa, escola, a própria pessoa" {...register('destinatario')} />
           </Campo>
           <Campo rotulo="Observação" opcional erro={errors.observacao?.message}>
-            <AreaTexto rows={3} {...register('observacao')} />
+            <AreaTexto rows={3} placeholder="Ex.: entregue em mãos ao final da sessão" {...register('observacao')} />
           </Campo>
           {erroEntrega ? <Aviso tom="perigo">{erroEntrega}</Aviso> : null}
         </form>

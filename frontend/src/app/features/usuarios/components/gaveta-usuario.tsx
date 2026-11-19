@@ -102,10 +102,10 @@ export function GavetaUsuario({
         }}
       >
         <Campo rotulo="Nome completo" erro={errors.nomeCompleto?.message}>
-          <Entrada autoComplete="off" {...register('nomeCompleto')} />
+          <Entrada autoComplete="off" placeholder="Ex.: Marina Prado" {...register('nomeCompleto')} />
         </Campo>
         <Campo rotulo="E-mail" erro={errors.email?.message}>
-          <Entrada type="email" autoComplete="off" {...register('email')} />
+          <Entrada type="email" autoComplete="off" placeholder="nome@exemplo.com.br" {...register('email')} />
         </Campo>
         <Campo
           rotulo="Senha inicial"

@@ -132,7 +132,7 @@ export function DialogoRemarcar({ consulta, aberto, aoMudar, sugestao = null, ab
           </p>
         ) : null}
         <Campo rotulo="Justificativa" opcional>
-          <AreaTexto rows={3} {...register('justificativa')} />
+          <AreaTexto rows={3} placeholder="Ex.: paciente pediu para trocar por causa do trabalho" {...register('justificativa')} />
         </Campo>
         {erroApi ? <Aviso tom="perigo">{erroApi}</Aviso> : null}
       </form>

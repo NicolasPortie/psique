@@ -1,3 +1,4 @@
+import { valorDeMoeda } from '../../core/formatacao/moeda';
 import { z } from 'zod';
 
 import type { StatusPaciente, TipoContatoPaciente } from './pacientes.types';
@@ -30,7 +31,7 @@ export const formularioPacienteSchema = z.object({
   valorSessao: z
     .string()
     .trim()
-    .refine((valor) => valor === '' || (Number(valor.replace(',', '.')) >= 0 && Number(valor.replace(',', '.')) <= 999999.99), {
+    .refine((valor) => valor === '' || (valorDeMoeda(valor) ?? -1) <= 999999.99, {
       message: 'Informe um valor entre 0 e 999.999,99.',
     }),
   contatosAdicionais: z.array(contatoAdicionalSchema).max(10),

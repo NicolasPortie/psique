@@ -171,13 +171,13 @@ export function GavetaRegistroSessao({ pacienteId, consultaInicialId, aberto, ao
           />
         </Campo>
         <Campo rotulo="Observações clínicas" opcional>
-          <AreaTexto rows={5} {...register('observacoesClinicas')} />
+          <AreaTexto rows={5} placeholder="O que foi trabalhado, temas trazidos, como a pessoa chegou e saiu." {...register('observacoesClinicas')} />
         </Campo>
         <Campo rotulo="Evolução" opcional>
-          <AreaTexto rows={5} {...register('evolucao')} />
+          <AreaTexto rows={5} placeholder="Mudanças percebidas em relação às sessões anteriores e ao plano." {...register('evolucao')} />
         </Campo>
         <Campo rotulo="Encaminhamentos" opcional>
-          <AreaTexto rows={3} {...register('encaminhamentos')} />
+          <AreaTexto rows={3} placeholder="Ex.: avaliação psiquiátrica, tarefa entre sessões, contato com a escola." {...register('encaminhamentos')} />
         </Campo>
         {erroApi ? <Aviso tom="perigo">{erroApi}</Aviso> : null}
       </form>

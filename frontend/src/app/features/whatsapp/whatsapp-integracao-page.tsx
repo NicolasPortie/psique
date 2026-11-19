@@ -2,7 +2,7 @@ import { ConfiguracaoAssistente } from './configuracao-assistente';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessagesSquare, PlugZap } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -162,8 +162,14 @@ export default function WhatsAppIntegracaoPage() {
               >
                 <Entrada
                   inputMode="tel"
+                  maxLength={15}
                   placeholder="5511999999999"
-                  {...register('numeroWhatsApp')}
+                  {...register('numeroWhatsApp', {
+                    // Só números: tira espaços, parênteses e o "+" de quem cola do celular.
+                    onChange: (evento: ChangeEvent<HTMLInputElement>) => {
+                      evento.target.value = evento.target.value.replace(/\D/g, '');
+                    },
+                  })}
                 />
               </Campo>
               <Campo

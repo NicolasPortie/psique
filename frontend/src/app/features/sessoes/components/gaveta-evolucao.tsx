@@ -97,7 +97,7 @@ export function GavetaEvolucao({ pacienteId, aberto, aoMudar }: GavetaEvolucaoPr
           </Campo>
         </div>
         <Campo rotulo="Conteúdo clínico" erro={errors.conteudo?.message}>
-          <AreaTexto rows={10} {...register('conteudo')} />
+          <AreaTexto rows={10} placeholder="Registro da evolução: o que mudou, hipóteses e próximos passos." {...register('conteudo')} />
         </Campo>
         {erroApi ? <Aviso tom="perigo">{erroApi}</Aviso> : null}
       </form>

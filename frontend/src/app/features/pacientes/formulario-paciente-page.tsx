@@ -12,6 +12,7 @@ import { notificar } from '../../components/feedback/notificar';
 import { CabecalhoPagina, Pagina, Secao } from '../../components/layout/pagina';
 import { Botao, BotaoLink } from '../../components/ui/botao';
 import { AreaTexto, Campo, Entrada, GrupoSegmentado, OpcaoMarcavel, Selecao } from '../../components/ui/campo';
+import { EntradaMoeda } from '../../components/ui/entrada-moeda';
 import { Dica } from '../../components/ui/dica';
 import { paraOpcoes } from '../../core/dominio/estado';
 import { mensagemDeErro } from '../../core/erros/mensagem-de-erro';
@@ -261,7 +262,7 @@ export default function FormularioPacientePage() {
               dica={modoCobranca === 'Mensal' ? 'Gerada no Financeiro, uma vez por mês; as sessões não são cobradas uma a uma.' : 'Cobrado quando a sessão é realizada, conforme as regras da agenda.'}
               erro={errors.valorSessao?.message}
             >
-              <Entrada type="number" inputMode="decimal" step="0.01" min="0" placeholder="0,00" className="sm:max-w-56" {...register('valorSessao')} />
+              <EntradaMoeda className="sm:max-w-56" {...register('valorSessao')} />
             </Campo>
           </div>
         </Secao>

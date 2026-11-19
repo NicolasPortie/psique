@@ -198,11 +198,11 @@ export default function CadastroPage() {
                 {...register('email')}
               />
             </Campo>
-            <Campo rotulo="Senha" erro={errors.senha?.message}>
-              <EntradaSenha rotulo="senha" {...register('senha')} />
+            <Campo rotulo="Senha" dica="Pelo menos 8 caracteres." erro={errors.senha?.message}>
+              <EntradaSenha rotulo="senha" autoComplete="new-password" {...register('senha')} />
             </Campo>
             <Campo rotulo="Confirmar senha" erro={errors.confirmarSenha?.message}>
-              <EntradaSenha rotulo="confirmação de senha" {...register('confirmarSenha')} />
+              <EntradaSenha rotulo="confirmação de senha" autoComplete="new-password" {...register('confirmarSenha')} />
             </Campo>
             <div className="grid gap-1.5">
               <OpcaoMarcavel

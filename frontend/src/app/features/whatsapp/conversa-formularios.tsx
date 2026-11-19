@@ -68,11 +68,34 @@ export function ValidacaoIdentidade({
             render={({ field }) => <SeletorPaciente valor={field.value} aoMudar={field.onChange} />}
           />
         </Campo>
-        <Campo rotulo="Método de verificação" erro={errors.metodo?.message}>
-          <Entrada maxLength={120} {...register('metodo')} />
+        <Campo
+          rotulo="Método de verificação"
+          dica="Como você confirmou que é a própria pessoa. Escolha uma sugestão ou descreva."
+          erro={errors.metodo?.message}
+        >
+          <Entrada
+            maxLength={120}
+            list="metodos-verificacao"
+            placeholder="Ex.: ligação para o telefone do cadastro"
+            {...register('metodo')}
+          />
         </Campo>
-        <Campo rotulo="Referência da evidência" erro={errors.evidencia?.message}>
-          <Entrada maxLength={1000} {...register('evidencia')} />
+        <datalist id="metodos-verificacao">
+          <option value="Ligação para o telefone do cadastro" />
+          <option value="Confirmação presencial na sessão" />
+          <option value="Confirmação por videochamada" />
+          <option value="Pergunta que só a pessoa saberia responder" />
+        </datalist>
+        <Campo
+          rotulo="Referência da evidência"
+          dica="Um registro curto para auditoria: quando e como foi. Não escreva conteúdo clínico."
+          erro={errors.evidencia?.message}
+        >
+          <Entrada
+            maxLength={1000}
+            placeholder="Ex.: liguei em 19/11 às 14h e a pessoa confirmou o pedido"
+            {...register('evidencia')}
+          />
         </Campo>
         <OpcaoMarcavel
           rotulo="Conferi presencialmente ou por um canal independente deste WhatsApp"

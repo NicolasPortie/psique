@@ -11,9 +11,10 @@ import { notificar } from '../../components/feedback/notificar';
 import { CabecalhoPagina, Pagina, Secao } from '../../components/layout/pagina';
 import { Botao, BotaoLink } from '../../components/ui/botao';
 import { AreaTexto, Campo, Entrada, GrupoSegmentado, OpcaoMarcavel, Selecao } from '../../components/ui/campo';
+import { EntradaMoeda } from '../../components/ui/entrada-moeda';
 import { mensagemDeErro } from '../../core/erros/mensagem-de-erro';
 import { formatarDataCurta, formatarHora } from '../../core/formatacao/datas';
-import { formatarMoeda } from '../../core/formatacao/moeda';
+import { formatarMoeda, valorDeMoeda } from '../../core/formatacao/moeda';
 import { pluralizar } from '../../core/formatacao/texto';
 import { cn } from '../../components/ui/cn';
 import { pagamentosKeys } from '../pagamentos/pagamentos.api';
@@ -50,7 +51,7 @@ const schema = z
     message: 'Escolha de 2 a 52 consultas.',
     path: ['ocorrencias'],
   })
-  .refine((d) => !d.criarPagamentoPendente || d.valorPagamento.trim() === '' || Number(d.valorPagamento) > 0, {
+  .refine((d) => !d.criarPagamentoPendente || d.valorPagamento.trim() === '' || (valorDeMoeda(d.valorPagamento) ?? 0) > 0, {
     message: 'O valor deve ser maior que zero.',
     path: ['valorPagamento'],
   });
@@ -167,7 +168,7 @@ export default function NovaConsultaPage() {
       observacaoAdministrativa: valores.observacaoAdministrativa.trim() || null,
       programarLembrete: valores.programarLembrete,
       criarPagamentoPendente: valores.criarPagamentoPendente && !mensalista,
-      valorPagamento: valores.valorPagamento.trim() ? Number(valores.valorPagamento) : null,
+      valorPagamento: valorDeMoeda(valores.valorPagamento),
       recorrencia:
         valores.repeticao === 'Nao' ? null : { frequencia: valores.repeticao, ocorrencias: Number(valores.ocorrencias) },
     });
@@ -364,7 +365,7 @@ export default function NovaConsultaPage() {
                 erro={errors.valorPagamento?.message}
                 className="sm:max-w-56"
               >
-                <Entrada type="number" inputMode="decimal" step="0.01" min="0" placeholder="0,00" {...register('valorPagamento')} />
+                <EntradaMoeda {...register('valorPagamento')} />
               </Campo>
             ) : null}
           </div>

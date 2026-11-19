@@ -8,6 +8,8 @@ import { Aviso } from '../../../components/feedback/aviso';
 import { notificar } from '../../../components/feedback/notificar';
 import { Botao } from '../../../components/ui/botao';
 import { Campo, Entrada, Selecao } from '../../../components/ui/campo';
+import { EntradaMoeda } from '../../../components/ui/entrada-moeda';
+import { valorDeMoeda } from '../../../core/formatacao/moeda';
 import { Gaveta } from '../../../components/ui/dialogo';
 import { paraOpcoes } from '../../../core/dominio/estado';
 import { mensagemDeErro } from '../../../core/erros/mensagem-de-erro';
@@ -20,7 +22,7 @@ const formas = ['Pix', 'Dinheiro', 'Cartao', 'Transferencia', 'Manual', 'Outro']
 
 const schema = z.object({
   pacienteId: z.string().min(1, 'Selecione o paciente.'),
-  valor: z.string().min(1, 'Informe o valor.').refine((v) => Number(v) > 0, 'O valor deve ser maior que zero.'),
+  valor: z.string().min(1, 'Informe o valor.').refine((v) => (valorDeMoeda(v) ?? 0) > 0, 'O valor deve ser maior que zero.'),
   formaPagamento: z.enum(formas),
   vencimentoEm: z.string(),
   observacao: z.string(),
@@ -51,7 +53,7 @@ export function GavetaPagamento({ aberto, aoMudar }: GavetaPagamentoProps) {
     mutationFn: (valores: Formulario) =>
       criarPagamento({
         pacienteId: valores.pacienteId,
-        valor: Number(valores.valor),
+        valor: valorDeMoeda(valores.valor) ?? 0,
         formaPagamento: valores.formaPagamento,
         vencimentoEm: valores.vencimentoEm ? new Date(`${valores.vencimentoEm}T12:00:00`).toISOString() : null,
         observacao: valores.observacao.trim() || null,
@@ -107,7 +109,7 @@ export function GavetaPagamento({ aberto, aoMudar }: GavetaPagamentoProps) {
         </Campo>
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo rotulo="Valor" erro={errors.valor?.message}>
-            <Entrada type="number" inputMode="decimal" step="0.01" min="0" placeholder="0,00" {...register('valor')} />
+            <EntradaMoeda {...register('valor')} />
           </Campo>
           <Campo rotulo="Forma de pagamento">
             <Selecao opcoes={opcoesForma} {...register('formaPagamento')} />
@@ -117,7 +119,7 @@ export function GavetaPagamento({ aberto, aoMudar }: GavetaPagamentoProps) {
           <Entrada type="date" {...register('vencimentoEm')} />
         </Campo>
         <Campo rotulo="Observação" opcional>
-          <Entrada {...register('observacao')} />
+          <Entrada placeholder="Ex.: pacote de 4 sessões de novembro" {...register('observacao')} />
         </Campo>
         {erroApi ? <Aviso tom="perigo">{erroApi}</Aviso> : null}
       </form>

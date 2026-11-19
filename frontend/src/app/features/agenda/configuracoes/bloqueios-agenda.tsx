@@ -135,7 +135,7 @@ function GavetaBloqueio({ bloqueio, aberto, aoMudar }: { bloqueio: BloqueioAgend
           </Campo>
         </div>
         <Campo rotulo="Descrição" opcional>
-          <AreaTexto rows={3} {...register('descricao')} />
+          <AreaTexto rows={3} placeholder="Ex.: congresso em São Paulo; avisar os pacientes da semana" {...register('descricao')} />
         </Campo>
         {erroApi ? <Aviso tom="perigo">{erroApi}</Aviso> : null}
       </form>

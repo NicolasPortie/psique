@@ -1,3 +1,4 @@
+import { paraCampoMoeda, valorDeMoeda } from '../../core/formatacao/moeda';
 import type { FormularioPacienteValores } from './pacientes.schemas';
 import { formatarCpf, formatarTelefone } from '../../core/formatacao/pessoas';
 import type {
@@ -22,7 +23,7 @@ export function pacienteParaFormulario(paciente: PacienteDetalhe): FormularioPac
     email: paciente.email ?? '',
     status: paciente.status,
     observacaoAdministrativa: paciente.observacaoAdministrativa ?? '',
-    valorSessao: paciente.valorSessao != null ? String(paciente.valorSessao) : '',
+    valorSessao: paraCampoMoeda(paciente.valorSessao),
     modoCobranca: paciente.modoCobranca ?? 'PorSessao',
     contatosAdicionais: (paciente.contatosAdicionais ?? []).map((contato) => ({
       tipoContato: contato.tipoContato,
@@ -43,7 +44,7 @@ export function formularioParaCriarRequest(valores: FormularioPacienteValores): 
     whatsApp: valorOpcional(valores.whatsApp),
     email: valorOpcional(valores.email),
     observacaoAdministrativa: valorOpcional(valores.observacaoAdministrativa),
-    valorSessao: valores.valorSessao.trim() ? Number(valores.valorSessao.trim().replace(',', '.')) : null,
+    valorSessao: valorDeMoeda(valores.valorSessao),
     modoCobranca: valores.modoCobranca,
     contatosAdicionais: valores.contatosAdicionais
       .filter((contato) => contato.valor.trim())

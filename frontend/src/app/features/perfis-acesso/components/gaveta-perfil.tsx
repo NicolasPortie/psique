@@ -118,7 +118,7 @@ export function GavetaPerfil({ aberto, aoMudar, perfil }: GavetaPerfilProps) {
           <Entrada autoComplete="off" placeholder="Ex.: Secretária" {...register('nome')} />
         </Campo>
         <Campo rotulo="Para que serve" opcional erro={errors.descricao?.message}>
-          <AreaTexto rows={2} {...register('descricao')} />
+          <AreaTexto rows={2} placeholder="Ex.: secretária que cuida da agenda e das cobranças" {...register('descricao')} />
         </Campo>
 
         <fieldset className="grid gap-3">

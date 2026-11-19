@@ -87,7 +87,7 @@ export default function DadosProfissionaisPage() {
 
       <form className="grid gap-4 rounded-lg border border-line bg-surface p-4 sm:p-6" noValidate onSubmit={(evento) => void handleSubmit((valores) => salvar.mutate(valores))(evento)}>
         <Campo rotulo="Nome profissional" erro={errors.nomeProfissional?.message}>
-          <Entrada autoComplete="name" {...register('nomeProfissional')} />
+          <Entrada autoComplete="name" placeholder="Como aparece nos documentos e recibos" {...register('nomeProfissional')} />
         </Campo>
         <Campo
           rotulo="CRP"
@@ -103,7 +103,7 @@ export default function DadosProfissionaisPage() {
         </Campo>
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo rotulo="E-mail profissional" opcional erro={errors.emailProfissional?.message}>
-            <Entrada type="email" inputMode="email" {...register('emailProfissional')} />
+            <Entrada type="email" inputMode="email" placeholder="contato@seuconsultorio.com.br" {...register('emailProfissional')} />
           </Campo>
           <Campo rotulo="Telefone profissional" opcional erro={errors.telefoneProfissional?.message}>
             <Entrada
@@ -115,7 +115,7 @@ export default function DadosProfissionaisPage() {
           </Campo>
         </div>
         <Campo rotulo="Apresentação" opcional erro={errors.bio?.message}>
-          <AreaTexto rows={5} maxLength={2000} {...register('bio')} />
+          <AreaTexto rows={5} maxLength={2000} placeholder="Ex.: Psicóloga clínica, abordagem cognitivo-comportamental, atendimento de adultos." {...register('bio')} />
         </Campo>
         {erroApi ? <Aviso tom="perigo">{erroApi}</Aviso> : null}
         <div className="flex items-center gap-3">

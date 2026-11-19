@@ -131,16 +131,20 @@ export function GavetaDocumento({
             <Selecao opcoes={opcoesTipo} {...register('tipo')} />
           </Campo>
           <Campo rotulo="Título" erro={errors.titulo?.message}>
-            <Entrada {...register('titulo')} />
+            <Entrada placeholder="Ex.: Declaração de comparecimento" {...register('titulo')} />
           </Campo>
           <Campo rotulo="Finalidade" opcional>
-            <Entrada {...register('finalidade')} />
+            <Entrada placeholder="Ex.: apresentar ao empregador" {...register('finalidade')} />
           </Campo>
           <Campo rotulo="Solicitante" opcional>
-            <Entrada {...register('solicitante')} />
+            <Entrada placeholder="Ex.: a própria pessoa" {...register('solicitante')} />
           </Campo>
         </div>
-        <Campo rotulo="Conteúdo" erro={errors.conteudo?.message}>
+        <Campo
+          rotulo="Conteúdo"
+          dica="Escreva o texto como ele deve sair no documento. Você revisa antes de finalizar."
+          erro={errors.conteudo?.message}
+        >
           <AreaTexto rows={10} {...register('conteudo')} />
         </Campo>
         {erroApi ? <Aviso tom="perigo">{erroApi}</Aviso> : null}

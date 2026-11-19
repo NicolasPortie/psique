@@ -11,6 +11,8 @@ import { EstadoErro, EstadoVazio } from '../../../components/feedback/estados';
 import { notificar } from '../../../components/feedback/notificar';
 import { Botao } from '../../../components/ui/botao';
 import { AreaTexto, Campo, Entrada, GrupoSegmentado, OpcaoMarcavel } from '../../../components/ui/campo';
+import { EntradaMoeda } from '../../../components/ui/entrada-moeda';
+import { paraCampoMoeda, valorDeMoeda } from '../../../core/formatacao/moeda';
 import { Gaveta } from '../../../components/ui/dialogo';
 import { EstadoRotulado } from '../../../components/ui/marca-estado';
 import { MenuAcoes } from '../../../components/ui/menu';
@@ -28,7 +30,7 @@ const schema = z.object({
   nome: z.string().trim().min(2, 'Informe o nome do tipo.'),
   descricao: z.string(),
   duracaoMinutos: z.string().refine((valor) => Number(valor) > 0, 'Informe a duração em minutos.'),
-  valorPadrao: z.string().refine((valor) => valor.trim() === '' || Number(valor) >= 0, 'Informe um valor válido.'),
+  valorPadrao: z.string().refine((valor) => valor.trim() === '' || valorDeMoeda(valor) !== null, 'Informe um valor válido.'),
   modalidadePadrao: z.enum(modalidades),
   ativo: z.boolean(),
 });
@@ -41,7 +43,7 @@ function paraFormulario(tipo: TipoAtendimento): Formulario {
     nome: tipo.nome,
     descricao: tipo.descricao ?? '',
     duracaoMinutos: String(tipo.duracaoMinutos),
-    valorPadrao: tipo.valorPadrao?.toString() ?? '',
+    valorPadrao: paraCampoMoeda(tipo.valorPadrao),
     modalidadePadrao: tipo.modalidadePadrao,
     ativo: tipo.ativo,
   };
@@ -52,7 +54,7 @@ function paraRequisicao(valores: Formulario): SalvarTipoAtendimentoRequest {
     nome: valores.nome.trim(),
     descricao: valores.descricao.trim() || null,
     duracaoMinutos: Number(valores.duracaoMinutos),
-    valorPadrao: valores.valorPadrao.trim() ? Number(valores.valorPadrao) : null,
+    valorPadrao: valorDeMoeda(valores.valorPadrao),
     modalidadePadrao: valores.modalidadePadrao,
     ativo: valores.ativo,
   };
@@ -107,14 +109,14 @@ function GavetaTipo({ tipo, aberto, aoMudar }: { tipo: TipoAtendimento | null; a
           <Entrada placeholder="Ex.: Psicoterapia individual" {...register('nome')} />
         </Campo>
         <Campo rotulo="Descrição" opcional>
-          <AreaTexto rows={2} {...register('descricao')} />
+          <AreaTexto rows={2} placeholder="Ex.: primeira conversa para entender a demanda" {...register('descricao')} />
         </Campo>
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo rotulo="Duração" dica="Em minutos." erro={errors.duracaoMinutos?.message}>
             <Entrada type="number" inputMode="numeric" min="1" {...register('duracaoMinutos')} />
           </Campo>
           <Campo rotulo="Valor padrão" opcional erro={errors.valorPadrao?.message}>
-            <Entrada type="number" inputMode="decimal" min="0" step="0.01" placeholder="0,00" {...register('valorPadrao')} />
+            <EntradaMoeda {...register('valorPadrao')} />
           </Campo>
         </div>
         <Campo rotulo="Modalidade padrão" grupo>
