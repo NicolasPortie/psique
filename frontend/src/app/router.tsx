@@ -10,6 +10,7 @@ import { PaginaNaoEncontrada } from './components/layout/pagina-nao-encontrada';
 import { ExigePermissao } from './components/layout/exige-permissao';
 import { Shell } from './components/layout/shell';
 import { ConfiguracoesLayout } from './features/configuracoes/configuracoes-layout';
+import { destinoSeguro, rotaDeLogin } from './core/autenticacao/destino-login';
 import { obterEstadoSessao, restaurarSessao } from './core/autenticacao/autenticacao.service';
 import type { PermissaoAcesso } from './core/dominio/permissao-acesso';
 
@@ -47,13 +48,15 @@ const ContaPage = lazy(() => import('./features/conta/conta-page'));
 const TermosPage = lazy(() => import('./features/legal/termos-page'));
 const PrivacidadePage = lazy(() => import('./features/legal/privacidade-page'));
 
-async function rotaProtegida() {
-  return (await restaurarSessao()) ? null : redirect('/login');
+async function rotaProtegida({ request }: { request: Request }) {
+  if (await restaurarSessao()) return null;
+  const url = new URL(request.url);
+  return redirect(rotaDeLogin(`${url.pathname}${url.search}`));
 }
 
-async function rotaPublica() {
+async function rotaPublica({ request }: { request: Request }) {
   if (obterEstadoSessao().status === 'autenticado' || (await restaurarSessao()))
-    return redirect('/painel');
+    return redirect(destinoSeguro(new URL(request.url).searchParams.get('voltar')));
   return null;
 }
 

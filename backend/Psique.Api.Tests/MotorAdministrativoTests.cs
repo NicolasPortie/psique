@@ -60,6 +60,35 @@ public sealed partial class WhatsAppBridgeServiceTests
         Assert.DoesNotContain("2. Recepção", resposta);
         Assert.Empty(db.SolicitacoesAtendimento);
     }
+    [Theory]
+    [InlineData("Oi, boa tarde")]
+    [InlineData("Olá! Tudo bem?")]
+    [InlineData("Bom dia!!")]
+    [InlineData("menu.")]
+    public async Task Saudacao_ComPontuacao_AbreMenuSemReservarMensagem(string saudacao)
+    {
+        await using var db = CriarContexto();
+        var protecao = new ProtecaoFake();
+        var (token, _) = await SemearContaAsync(db, protecao, true);
+        await CriarBridge(db, protecao).ReceberEventoAsync(token, Mensagem("saudacao", saudacao), null, null, default);
+        var resposta = protecao.Desproteger((await db.MensagensWhatsApp.SingleAsync(m => m.Direcao == DirecaoMensagem.Saida)).Conteudo!);
+        Assert.Contains("1. Agenda", resposta);
+        Assert.Null((await db.ConversasWhatsApp.SingleAsync()).PendenciaReservadaEm);
+        Assert.Empty(db.SolicitacoesAtendimento);
+    }
+
+    [Theory]
+    [InlineData("Oi, essa semana foi difícil")]
+    [InlineData("boa tarde, preciso falar sobre a sessão")]
+    public async Task SaudacaoComConteudo_ContinuaReservada(string mensagem)
+    {
+        await using var db = CriarContexto();
+        var protecao = new ProtecaoFake();
+        var (token, _) = await SemearContaAsync(db, protecao, true);
+        await CriarBridge(db, protecao).ReceberEventoAsync(token, Mensagem("livre", mensagem), null, null, default);
+        Assert.NotNull((await db.ConversasWhatsApp.SingleAsync()).PendenciaReservadaEm);
+    }
+
     private async Task<(BridgeWhatsAppService Bridge, string Token, ConversaWhatsApp Conversa, Paciente Paciente, TipoAtendimento Tipo)> CenarioMotor(Psique.Api.Data.AppDbContext db, ProtecaoFake protecao)
     {
         var (token, usuarioId) = await SemearContaAsync(db, protecao, true);

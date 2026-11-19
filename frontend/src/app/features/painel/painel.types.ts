@@ -28,6 +28,8 @@ export interface PainelResumo {
   proximasConsultas?: PainelConsulta[] | null;
   /** Consultas que já terminaram sem desfecho (nem realizada, nem falta, nem cancelada), dos últimos 60 dias. */
   consultasSemDesfecho?: PainelConsulta[] | null;
+  /** Total real de sessões sem desfecho; a lista acima vem limitada às mais recentes. */
+  totalSemDesfecho?: number | null;
   aniversariantes?: PainelAniversariante[] | null;
   /** Só para quem gere a conta. */
   primeirosPassos?: PainelPrimeirosPassos | null;

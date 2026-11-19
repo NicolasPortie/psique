@@ -202,14 +202,16 @@ public sealed class PainelService(AppDbContext dbContext, TimeProvider? relogio 
                 consulta.LinkOnline))
             .ToListAsync(cancellationToken);
 
-        var semDesfecho = await dbContext.Consultas
+        var consultasSemDesfecho = dbContext.Consultas
             .AsNoTracking()
             .Where(consulta =>
                 podeAgenda &&
                 consulta.ContaPsicologoId == contaPsicologoId &&
                 consulta.FimEm <= agora &&
                 consulta.InicioEm >= inicioHoje.AddDays(-60) &&
-                emAberto.Contains(consulta.Status))
+                emAberto.Contains(consulta.Status));
+        var totalSemDesfecho = await consultasSemDesfecho.CountAsync(cancellationToken);
+        var semDesfecho = await consultasSemDesfecho
             .OrderByDescending(consulta => consulta.InicioEm)
             .Take(20)
             .Select(consulta => new PainelConsultaResponse(
@@ -266,7 +268,8 @@ public sealed class PainelService(AppDbContext dbContext, TimeProvider? relogio 
             await ObterAniversariantesAsync(contaPsicologoId, hoje, podePacientes, cancellationToken),
             usuario.Perfil is PerfilUsuario.Psicologo or PerfilUsuario.Administrador
                 ? await ObterPrimeirosPassosAsync(contaPsicologoId, cancellationToken)
-                : null);
+                : null,
+            totalSemDesfecho);
     }
 
     private async Task<IReadOnlyCollection<PainelAniversarianteResponse>> ObterAniversariantesAsync(

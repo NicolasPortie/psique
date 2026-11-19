@@ -21,7 +21,7 @@ const VISIVEIS = 6;
  * Fechamento do dia: sessões que já terminaram e ainda não dizem se aconteceram.
  * Um toque marca realizada ou falta; sem isso, contagens de sessões, faltas e cobranças ficam erradas.
  */
-export function SessoesSemDesfecho({ consultas }: { consultas: PainelConsulta[] }) {
+export function SessoesSemDesfecho({ consultas, total = consultas.length }: { consultas: PainelConsulta[]; total?: number }) {
   const queryClient = useQueryClient();
   const registrar = useMutation({
     mutationFn: ({ id, status }: { id: string; status: StatusConsulta }) => alterarStatusConsulta(id, { status }),
@@ -38,12 +38,14 @@ export function SessoesSemDesfecho({ consultas }: { consultas: PainelConsulta[] 
 
   if (consultas.length === 0) return null;
   const visiveis = consultas.slice(0, VISIVEIS);
+  // A API devolve só as mais recentes; o total vem à parte para o número não travar no limite.
+  const pendentes = Math.max(total, consultas.length);
 
   return (
     <Secao
       id="sem-desfecho"
       titulo="Sessões para fechar"
-      descricao={`${pluralizar(consultas.length, 'sessão já passou', 'sessões já passaram')} sem registro. Diga se aconteceu: isso acerta faltas, contagens e cobranças.`}
+      descricao={`${pluralizar(pendentes, 'sessão já passou', 'sessões já passaram')} sem registro. Diga se aconteceu: isso acerta faltas, contagens e cobranças.`}
     >
       <ListaRegulada>
         {visiveis.map((consulta) => {
@@ -85,9 +87,9 @@ export function SessoesSemDesfecho({ consultas }: { consultas: PainelConsulta[] 
           );
         })}
       </ListaRegulada>
-      {consultas.length > VISIVEIS ? (
+      {pendentes > VISIVEIS ? (
         <p className="text-sm text-ink-muted">
-          E mais {pluralizar(consultas.length - VISIVEIS, 'sessão', 'sessões')}. Elas aparecem aqui conforme você fecha as primeiras.
+          E mais {pluralizar(pendentes - visiveis.length, 'sessão', 'sessões')}. Elas aparecem aqui conforme você fecha as primeiras.
         </p>
       ) : null}
     </Secao>

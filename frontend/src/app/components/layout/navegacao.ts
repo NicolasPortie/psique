@@ -5,6 +5,7 @@ import {
   Clock3,
   FileText,
   House,
+  MessageSquareLock,
   MessagesSquare,
   Settings,
   Users,
@@ -22,6 +23,8 @@ export interface ItemNavegacao {
   clinico?: boolean;
   /** Permissão administrativa que libera o item; sem ela, o item some. O backend também exige. */
   permissao?: PermissaoAcesso;
+  /** Outras rotas que pertencem a esta seção (ex.: o detalhe de uma consulta fica em Agenda). */
+  tambemEm?: string[];
 }
 
 export interface GrupoNavegacao {
@@ -36,7 +39,7 @@ export const gruposNavegacao: GrupoNavegacao[] = [
     rotulo: 'Rotina',
     itens: [
       { rota: '/painel', rotulo: 'Hoje', icone: House },
-      { rota: '/agenda', rotulo: 'Agenda', icone: CalendarDays, permissao: 'Agenda' },
+      { rota: '/agenda', rotulo: 'Agenda', icone: CalendarDays, permissao: 'Agenda', tambemEm: ['/consultas'] },
       { rota: '/pacientes', rotulo: 'Pacientes', icone: Users, permissao: 'Pacientes' },
       { rota: '/pagamentos', rotulo: 'Financeiro', icone: Wallet, permissao: 'Financeiro' },
       { rota: '/lista-espera', rotulo: 'Lista de espera', icone: Clock3, permissao: 'Agenda' },
@@ -54,7 +57,7 @@ export const gruposNavegacao: GrupoNavegacao[] = [
     id: 'clinico',
     rotulo: 'Clínico',
     itens: [
-      { rota: '/conversas/reservadas', rotulo: 'Caixa reservada', icone: MessagesSquare, clinico: true },
+      { rota: '/conversas/reservadas', rotulo: 'Caixa reservada', icone: MessageSquareLock, clinico: true },
       { rota: '/documentos', rotulo: 'Documentos', icone: FileText, clinico: true },
     ],
   },
@@ -67,6 +70,16 @@ export const gruposNavegacao: GrupoNavegacao[] = [
     ],
   },
 ];
+
+/** Rotas que só valem exatas: sem isso, "Conversas" acenderia junto com a "Caixa reservada". */
+const ROTAS_EXATAS = new Set(['/painel', '/conversas']);
+
+/** Diz se o item representa a página atual, incluindo as rotas filhas e as de `tambemEm`. */
+export function itemAtivo(item: Pick<ItemNavegacao, 'rota' | 'tambemEm'>, pathname: string) {
+  const dentro = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
+  if (ROTAS_EXATAS.has(item.rota) ? pathname === item.rota : dentro(item.rota)) return true;
+  return item.tambemEm?.some(dentro) ?? false;
+}
 
 /** Atalhos da barra inferior no celular; o restante vive na folha "Mais". */
 export const rotasBarraInferior = ['/painel', '/agenda', '/pacientes', '/pagamentos'] as const;

@@ -2,13 +2,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
 
 import { Aviso } from '../../components/feedback/aviso';
 import { Botao } from '../../components/ui/botao';
 import { Campo, Entrada } from '../../components/ui/campo';
 import { entrar } from '../../core/autenticacao/autenticacao.service';
+import { destinoSeguro } from '../../core/autenticacao/destino-login';
 import { mensagemDeErro } from '../../core/erros/mensagem-de-erro';
 import { MARCA } from '../../core/marca';
 
@@ -20,6 +21,7 @@ type FormularioLogin = z.infer<typeof schema>;
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const [parametros] = useSearchParams();
   const [senhaVisivel, setSenhaVisivel] = useState(false);
   const [erroApi, setErroApi] = useState('');
   const {
@@ -32,7 +34,7 @@ export default function LoginPage() {
     setErroApi('');
     try {
       await entrar(dados);
-      await navigate('/painel', { replace: true });
+      await navigate(destinoSeguro(parametros.get('voltar')), { replace: true });
     } catch (erro) {
       setErroApi(mensagemDeErro(erro, 'Não foi possível entrar. Tente novamente.'));
     }

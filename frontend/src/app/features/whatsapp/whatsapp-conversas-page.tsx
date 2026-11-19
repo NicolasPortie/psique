@@ -16,7 +16,6 @@ import { usePermissoes } from '../../core/autenticacao/permissoes';
 import { descreverEstado } from '../../core/dominio/estado';
 import { mensagemDeErro } from '../../core/erros/mensagem-de-erro';
 import { formatarDataHora, formatarTempoRelativo } from '../../core/formatacao/datas';
-import { formatarTelefone } from '../../core/formatacao/pessoas';
 import { useParametrosUrl } from '../../core/hooks/use-parametros-url';
 import { painelKeys } from '../painel/painel.api';
 import { FioDaConversa } from './components/fio-da-conversa';
@@ -43,6 +42,7 @@ import {
   estadosSolicitacao,
   rotulosDestino,
   estadosPendenciaReservada,
+  rotuloContato,
 } from './whatsapp.rotulos';
 
 export default function WhatsAppConversasPage({ reservada = false }: { reservada?: boolean }) {
@@ -140,6 +140,12 @@ function CaixaConversas({ reservada }: { reservada: boolean }) {
   const pedido = solicitacoes.data?.find((s) => s.conversaWhatsAppId === id);
   const encerrada = detalhe && ['Finalizada', 'Expirada', 'Bloqueada'].includes(detalhe.status);
   const souResponsavel = detalhe?.responsavelUsuarioId === usuario?.id;
+  // Fila vazia e nada aberto: um só aviso, sem um segundo "selecione um pedido" ao lado.
+  const filaVazia =
+    !id &&
+    (reservada
+      ? listaReservada.isSuccess && !listaReservada.data.itens.length
+      : solicitacoes.isSuccess && !solicitacoes.data.length);
   return (
     <Pagina largura="total" className="gap-6">
       <CabecalhoPagina
@@ -160,7 +166,12 @@ function CaixaConversas({ reservada }: { reservada: boolean }) {
           ) : undefined
         }
       />
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(16rem,21rem)_minmax(0,1fr)]">
+      <div
+        className={cn(
+          'grid min-w-0 gap-6',
+          !filaVazia && 'lg:grid-cols-[minmax(16rem,21rem)_minmax(0,1fr)]',
+        )}
+      >
         <section aria-label="Lista de pedidos" className={cn('min-w-0', id && 'max-lg:hidden')}>
           {reservada ? (
             listaReservada.isPending ? (
@@ -192,9 +203,7 @@ function CaixaConversas({ reservada }: { reservada: boolean }) {
                         aria-current={c.id === id ? 'true' : undefined}
                         onClick={() => atualizar({ conversa: c.id })}
                       >
-                        <span className="break-words font-medium">
-                          {c.paciente ?? formatarTelefone(c.telefone)}
-                        </span>
+                        <span className="break-words font-medium">{rotuloContato(c)}</span>
                         <EstadoRotulado
                           compacto
                           estado={
@@ -253,8 +262,7 @@ function CaixaConversas({ reservada }: { reservada: boolean }) {
                       onClick={() => atualizar({ conversa: s.conversaWhatsAppId })}
                     >
                       <span className="break-words font-medium">
-                        {c?.paciente ??
-                          (c ? formatarTelefone(c.telefone) : `Contato ${indice + 1}`)}
+                        {c ? rotuloContato(c) : `Contato ${indice + 1}`}
                       </span>
                       <EstadoRotulado
                         compacto
@@ -281,7 +289,7 @@ function CaixaConversas({ reservada }: { reservada: boolean }) {
               })}
             </ul>
           )}
-          {!reservada && lista.error ? (
+          {!reservada && lista.error && !solicitacoes.error ? (
             <p className="mt-2 text-sm text-ink-muted">
               Os nomes dos contatos não puderam ser carregados. Você ainda pode abrir os pedidos.
             </p>
@@ -289,6 +297,7 @@ function CaixaConversas({ reservada }: { reservada: boolean }) {
         </section>
         <section
           aria-label="Conversa selecionada"
+          hidden={filaVazia}
           className={cn(
             'grid min-w-0 content-start gap-4 lg:border-l lg:border-line lg:pl-6',
             !id && 'max-lg:hidden',
@@ -324,9 +333,7 @@ function CaixaConversas({ reservada }: { reservada: boolean }) {
                   <ArrowLeft size={16} aria-hidden="true" />
                   Voltar aos pedidos
                 </Botao>
-                <h2 className="break-words text-lg font-semibold">
-                  {detalhe.paciente ?? formatarTelefone(detalhe.telefone)}
-                </h2>
+                <h2 className="break-words text-lg font-semibold">{rotuloContato(detalhe)}</h2>
                 <div className="flex flex-wrap gap-2">
                   {reservada ? (
                     <EstadoRotulado

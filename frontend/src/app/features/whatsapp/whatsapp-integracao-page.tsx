@@ -139,8 +139,6 @@ export default function WhatsAppIntegracaoPage() {
         }
       />
 
-      <ConfiguracaoAssistente />
-
       <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <form
           className="grid content-start gap-10"
@@ -274,10 +272,10 @@ export default function WhatsAppIntegracaoPage() {
                 <div className="grid gap-3">
                   <p className="text-base text-ink">
                     {eventosComErro.length === 0
-                      ? 'As últimas mensagens foram processadas sem problemas.'
+                      ? 'As últimas mensagens recebidas foram processadas sem problemas. Falhas de envio aparecem em cada conversa.'
                       : eventosComErro.length === 1
-                        ? '1 das últimas mensagens não foi processada.'
-                        : `${eventosComErro.length} das últimas mensagens não foram processadas.`}
+                        ? '1 das últimas mensagens recebidas não foi processada.'
+                        : `${eventosComErro.length} das últimas mensagens recebidas não foram processadas.`}
                   </p>
                   {eventosComErro.length > 0 ? (
                     <ListaRegulada>
@@ -329,6 +327,9 @@ export default function WhatsAppIntegracaoPage() {
           ) : null}
         </aside>
       </div>
+
+      {/* Primeiro a conexão e a situação do número; depois, o que o assistente oferece. */}
+      <ConfiguracaoAssistente />
     </Pagina>
   );
 }

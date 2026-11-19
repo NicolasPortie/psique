@@ -360,7 +360,7 @@ public sealed partial class WhatsAppBridgeServiceTests
         var (token, _) = await SemearContaAsync(contexto, protecao, comAgenda: true);
         var bridge = CriarBridge(contexto, protecao);
 
-        await bridge.ReceberEventoAsync(token, Mensagem("evt-1", "bom dia, tudo bem?"), null, null, CancellationToken.None);
+        await bridge.ReceberEventoAsync(token, Mensagem("evt-1", "bom dia, preciso falar sobre a última sessão"), null, null, CancellationToken.None);
         Assert.Equal(StatusConversaWhatsApp.AtendimentoHumano, Assert.Single(contexto.ConversasWhatsApp).Status);
         Assert.Contains(contexto.MensagensWhatsApp, m => m.Direcao == DirecaoMensagem.Saida && protecao.Desproteger(m.Conteudo!).Contains("assistente virtual"));
 

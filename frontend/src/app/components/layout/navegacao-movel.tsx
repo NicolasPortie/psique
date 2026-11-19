@@ -1,6 +1,6 @@
 import { Menu as IconeMenu } from 'lucide-react';
 import { useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import { usePermissoes } from '../../core/autenticacao/permissoes';
 import { rotuloPerfil } from '../../core/dominio/perfil';
@@ -12,7 +12,7 @@ import { useAcoesUsuario } from './acoes-usuario';
 import { LinkNavegacao } from './link-navegacao';
 import { BotaoBuscaGlobal } from './busca-global';
 import { Marca } from './marca';
-import { gruposPermitidos, gruposNavegacao, itemPermitido, rotasBarraInferior } from './navegacao';
+import { gruposPermitidos, gruposNavegacao, itemAtivo, itemPermitido, rotasBarraInferior } from './navegacao';
 import { SinoNotificacoes } from './sino-notificacoes';
 
 const itensBarra = rotasBarraInferior.map((rota) => {
@@ -57,23 +57,22 @@ export function NavegacaoMovel() {
         style={{ gridTemplateColumns: `repeat(${atalhos.length + 1}, minmax(0, 1fr))` }}
         className="nao-imprimir fixed inset-x-0 bottom-0 z-40 grid border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        {atalhos.map(({ rota, rotulo, icone: Icone }) => (
-          <NavLink
+        {atalhos.map(({ rota, rotulo, icone: Icone, tambemEm }) => (
+          <Link
             key={rota}
             to={rota}
-            className={({ isActive }) =>
-              cn(
-                'grid h-14 place-items-center content-center gap-0.5 text-[0.6875rem] font-medium no-underline',
-                'transition-colors duration-150 ease-out active:bg-hover',
-                isActive ? 'text-accent-ink' : 'text-ink-muted',
-              )
-            }
+            aria-current={itemAtivo({ rota, tambemEm }, pathname) ? 'page' : undefined}
+            className={cn(
+              'grid h-14 place-items-center content-center gap-0.5 text-[0.6875rem] font-medium no-underline',
+              'transition-colors duration-150 ease-out active:bg-hover',
+              itemAtivo({ rota, tambemEm }, pathname) ? 'text-accent-ink' : 'text-ink-muted',
+            )}
           >
             <span className="pilula-navegacao">
               <Icone size={20} strokeWidth={1.75} aria-hidden="true" />
             </span>
             {rotulo}
-          </NavLink>
+          </Link>
         ))}
         <button
           type="button"

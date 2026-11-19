@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Navigate, Outlet, ScrollRestoration } from 'react-router';
+import { Navigate, Outlet, ScrollRestoration, useLocation } from 'react-router';
 
 import { useTituloRota } from '../../core/use-titulo-rota';
 import { useSessao } from '../../core/autenticacao/autenticacao.service';
+import { rotaDeLogin } from '../../core/autenticacao/destino-login';
 import { PerfilProfissionalInicial } from '../../features/dados-profissionais/perfil-profissional-inicial';
 import { BuscaGlobal } from './busca-global';
 import { NavegacaoMovel } from './navegacao-movel';
@@ -23,6 +24,7 @@ export function Shell() {
   const titulo = useTituloRota();
   const [recolhido, setRecolhido] = useState(lerTrilhoRecolhido);
   const sessao = useSessao();
+  const local = useLocation();
 
   function alternarTrilho() {
     setRecolhido((atual) => {
@@ -36,7 +38,7 @@ export function Shell() {
     });
   }
 
-  if (sessao.status === 'anonimo') return <Navigate to="/login" replace />;
+  if (sessao.status === 'anonimo') return <Navigate to={rotaDeLogin(`${local.pathname}${local.search}`)} replace />;
 
   return (
     <div

@@ -231,6 +231,9 @@ O motor aceita eventos normalizados da etapa (opções numéricas, `CONFIRMAR`, 
 gramática administrativa delimitada. Cancelar e remarcar exigem a consulta exata e uma revisão
 explícita; texto livre na revisão invalida a confirmação e vai para a caixa reservada; só a palavra
 exata confirma a ação vigente. Repetir a confirmação não duplica a ação.
+Mensagem feita só de saudação ("Oi, boa tarde!", "Olá, tudo bem?", "menu.") abre o menu e não cria
+pendência reservada; o vocabulário é fechado e qualquer palavra fora dele (inclusive "tarde" sozinho,
+que é resposta de período) segue a regra de texto livre.
 
 ### Configuração do assistente
 

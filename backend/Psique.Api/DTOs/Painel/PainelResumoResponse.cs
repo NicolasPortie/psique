@@ -9,7 +9,8 @@ public sealed record PainelResumoResponse(
     IReadOnlyCollection<PainelConsultaResponse>? ProximasConsultas = null,
     IReadOnlyCollection<PainelConsultaResponse>? ConsultasSemDesfecho = null,
     IReadOnlyCollection<PainelAniversarianteResponse>? Aniversariantes = null,
-    PainelPrimeirosPassosResponse? PrimeirosPassos = null);
+    PainelPrimeirosPassosResponse? PrimeirosPassos = null,
+    int TotalSemDesfecho = 0);
 
 /// <summary>Paciente ativo que faz aniversário nos próximos 7 dias (data deste ano e idade que vai completar).</summary>
 public sealed record PainelAniversarianteResponse(Guid PacienteId, string Paciente, DateOnly Data, int Idade);

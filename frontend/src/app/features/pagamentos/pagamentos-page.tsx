@@ -119,9 +119,10 @@ export default function PagamentosPage() {
 
   const totais = resumo
     ? [
-        { rotulo: 'Recebido', valor: resumo.recebido, estado: estadosPagamento.Pago },
-        { rotulo: 'A receber', valor: resumo.pendente, estado: estadosPagamento.Pendente },
-        { rotulo: 'Vencido', valor: resumo.vencido, estado: estadoVencido },
+        { rotulo: 'Recebido', valor: resumo.recebido, estado: estadosPagamento.Pago, nota: null },
+        { rotulo: 'A receber', valor: resumo.pendente, estado: estadosPagamento.Pendente, nota: null },
+        // O vencido é parte do "a receber"; sem a nota, os cartões parecem somar.
+        { rotulo: 'Vencido', valor: resumo.vencido, estado: estadoVencido, nota: 'já incluído em A receber' },
       ]
     : [];
 
@@ -184,11 +185,12 @@ export default function PagamentosPage() {
 
       {totais.length > 0 ? (
         <dl className="grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-3" aria-label="Totais do período">
-          {totais.map(({ rotulo, valor, estado: marca }) => (
+          {totais.map(({ rotulo, valor, estado: marca, nota }) => (
             <div key={rotulo} className="flex items-center justify-between gap-3 bg-surface px-4 py-2.5 sm:grid sm:content-start sm:justify-normal sm:gap-1 sm:px-5 sm:py-3.5">
               <dt className="flex items-center gap-1.5 text-sm text-ink-muted">
                 <MarcaEstado forma={marca.marca} tom={marca.tom} tamanho={14} />
                 {rotulo}
+                {nota ? <span className="text-xs">· {nota}</span> : null}
               </dt>
               <dd className="num text-base font-semibold text-ink sm:text-xl">{formatarMoeda(valor)}</dd>
             </div>

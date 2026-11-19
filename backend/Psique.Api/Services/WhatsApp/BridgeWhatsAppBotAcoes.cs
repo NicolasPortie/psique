@@ -31,6 +31,21 @@ public sealed partial class BridgeWhatsAppService
         public int Invalidas { get; set; }
     }
 
+    private static readonly HashSet<string> AberturasSaudacao = ["oi", "oii", "oie", "ola", "opa", "menu", "voltar"];
+    private static readonly HashSet<string> PalavrasSaudacao = ["oi", "oii", "oie", "ola", "opa", "menu", "voltar", "bom", "boa", "dia", "tarde", "noite", "tudo", "bem", "td", "blz", "beleza", "e", "ai", "como", "vai"];
+
+    /// <summary>
+    /// "Oi, boa tarde!", "Olá, tudo bem?" e "menu." abrem o menu. Só vale quando a mensagem inteira é saudação;
+    /// "tarde" sozinho continua sendo resposta de período, e qualquer frase com conteúdo segue como mensagem livre.
+    /// </summary>
+    private static bool EhSaudacaoOuMenu(string texto)
+    {
+        var palavras = texto.Split(texto.Where(c => !char.IsLetter(c)).Distinct().ToArray(), StringSplitOptions.RemoveEmptyEntries);
+        if (palavras.Length is 0 or > 6 || !palavras.All(PalavrasSaudacao.Contains)) return false;
+        var juntas = string.Join(' ', palavras);
+        return palavras.Any(AberturasSaudacao.Contains) || juntas.Contains("bom dia") || juntas.Contains("boa tarde") || juntas.Contains("boa noite");
+    }
+
     private static string NormalizarOpcao(string? texto) => string.Join(' ', TextoNormalizado.ParaComparacao(texto ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     private static string? AcaoLocal(string t) => t switch
     {
@@ -67,7 +82,7 @@ public sealed partial class BridgeWhatsAppService
         { await Encaminhar(DestinoAtendimento.Psicologo); return; }
         if (texto is "recepcao" or "atendente" or "humano" or "atendimento humano" or "falar com uma pessoa" || (sessao.EtapaAtual == "destino" && texto == "2"))
         { await Encaminhar(DestinoAtendimento.Recepcao); return; }
-        if (texto is "menu" or "voltar" or "oi" or "ola" or "bom dia" or "boa tarde" or "boa noite")
+        if (EhSaudacaoOuMenu(texto))
         { estado = new(); sessao.EtapaAtual = "destino"; resposta = Menu(); }
         else if (sessao.EtapaAtual == "destino" && texto == "1")
         { sessao.EtapaAtual = "acao"; resposta = Acoes(); }

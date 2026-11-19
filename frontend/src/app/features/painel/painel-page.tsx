@@ -79,7 +79,7 @@ export default function PainelPage() {
             )}
           </Secao>
 
-          <SessoesSemDesfecho consultas={semDesfecho} />
+          <SessoesSemDesfecho consultas={semDesfecho} total={data.totalSemDesfecho ?? semDesfecho.length} />
         </div>
 
         <div className="grid content-start gap-10">
