@@ -21,7 +21,7 @@ describe('montarRecebimentosCsv', () => {
     const csv = montarRecebimentosCsv([
       { pagoEm: '2026-10-12T15:00:00Z', paciente: 'Ana; Silva', pacienteCpf: '123.456.789-00', valor: 180, formaPagamento: 'Pix', referencia: 'Sessão de 12/10/2026' },
     ]);
-    const [cabecalho, linha] = csv.replace('﻿', '').split('\r\n');
+    const [cabecalho, linha] = csv.replace('\uFEFF', '').split('\r\n');
     expect(cabecalho).toBe('Data do recebimento;Paciente;CPF;Valor;Forma;Referência');
     expect(linha).toBe('12/10/2026;"Ana; Silva";123.456.789-00;180,00;Pix;Sessão de 12/10/2026');
   });

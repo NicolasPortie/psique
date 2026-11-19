@@ -134,7 +134,7 @@ O planejamento descreve um SaaS comercial futuro, enquanto o README descreve cor
 
 Reorganizar o fluxo geral do planejamento para também mostrar a operação pelo psicólogo/recepção, sem exigir entrada pelo bot. Esclarecer que o recurso de acesso do paciente e a cobrança da assinatura SaaS são futuros.
 
-O nome atual é Psique, conforme `../adr/0004-renomear-para-psique.md` e `marca.ts`, mas o AGENTS.md fornecido ainda diz Vínculo. O material local não rastreado `../../video-divulgacao/roteiro.json` também usa Vínculo e diz que os lembretes “saem sozinhos” sem explicitar integração/configuração. Esses materiais merecem revisão antes de serem reutilizados. Nenhum conteúdo desse diretório foi alterado nesta análise.
+O nome atual é Psique, conforme `../adr/0004-renomear-para-psique.md` e `marca.ts`. O AGENTS.md e o material de divulgação (`video-divulgacao/`) já foram atualizados para Psique, e o roteiro do vídeo passou a condicionar os lembretes automáticos à conexão do WhatsApp.
 
 ## Validação necessária para sustentar a dor
 

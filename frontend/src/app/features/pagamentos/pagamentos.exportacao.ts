@@ -2,7 +2,7 @@ import type { RecebimentoExportado } from './pagamentos.api';
 import { rotulosFormaPagamento } from './pagamentos.rotulos';
 
 const dataBr = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-const BOM = '﻿';
+const BOM = '\uFEFF';
 
 /** Célula de texto: neutraliza fórmulas e escapa separadores, aspas e quebras. */
 function celula(valor: string) {

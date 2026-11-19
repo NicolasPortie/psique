@@ -244,7 +244,7 @@
 
 /* No acesso, as duas metades do símbolo se encontram uma única vez. */
 .marca-acesso svg path {
-  animation: vinculo-encontrar 280ms var(--ease-out);
+  animation: psique-encontrar 280ms var(--ease-out);
 }
 
 .marca-acesso svg path:first-of-type {
@@ -296,7 +296,7 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes vinculo-encontrar {
+@keyframes psique-encontrar {
   from { opacity: 0.25; transform: translateX(var(--origem-vinculo)); }
   to { opacity: 1; transform: translateX(0); }
 }

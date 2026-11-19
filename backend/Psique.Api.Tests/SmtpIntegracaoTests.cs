@@ -15,7 +15,7 @@ public sealed class SmtpIntegracaoTests
         var config = Options.Create(new EmailConfiguracao
         {
             Ativo = true, ServidorSmtp = "127.0.0.1", Porta = 11025, UsarSsl = false,
-            EmailRemetente = "vinculo@teste.invalid", NomeRemetente = "Vínculo",
+            EmailRemetente = "psique@teste.invalid", NomeRemetente = "Psique",
             UrlFrontend = "https://localhost"
         });
         var servico = new EmailTransacionalService(config, NullLogger<EmailTransacionalService>.Instance,
