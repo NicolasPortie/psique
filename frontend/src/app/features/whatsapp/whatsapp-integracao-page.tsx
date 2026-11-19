@@ -18,6 +18,7 @@ import { EstadoRotulado } from '../../components/ui/marca-estado';
 import { descreverEstado } from '../../core/dominio/estado';
 import { mensagemDeErro } from '../../core/erros/mensagem-de-erro';
 import { formatarDataHora } from '../../core/formatacao/datas';
+import { pluralizar } from '../../core/formatacao/texto';
 import {
   listarEventosBridge,
   obterIntegracaoWhatsApp,
@@ -139,7 +140,7 @@ export default function WhatsAppIntegracaoPage() {
         }
       />
 
-      <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-x-14 gap-y-10 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <form
           className="grid content-start gap-10"
           noValidate
@@ -250,6 +251,19 @@ export default function WhatsAppIntegracaoPage() {
                   <span className="num">
                     {formatarDataHora(integracao.ultimaConexaoTestadaEm, 'Ainda não verificada')}
                   </span>
+                </Dado>
+                <Dado rotulo="Respostas não entregues (24 h)">
+                  <EstadoRotulado
+                    estado={
+                      integracao.enviosNaoEntregues24h
+                        ? {
+                            rotulo: pluralizar(integracao.enviosNaoEntregues24h, 'resposta', 'respostas'),
+                            tom: 'perigo',
+                            marca: 'x',
+                          }
+                        : { rotulo: 'Nenhuma', tom: 'sucesso', marca: 'check' }
+                    }
+                  />
                 </Dado>
                 {integracao.ultimoErro ? (
                   <Dado rotulo="Último erro">

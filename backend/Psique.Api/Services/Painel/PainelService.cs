@@ -6,6 +6,7 @@ using Psique.Api.Shared.Enums;
 using Psique.Api.Shared.Excecoes;
 using Microsoft.EntityFrameworkCore;
 using Psique.Api.Services.Agenda;
+using Psique.Api.Services.WhatsApp;
 
 namespace Psique.Api.Services.Painel;
 
@@ -40,6 +41,7 @@ public sealed class PainelService(AppDbContext dbContext, TimeProvider? relogio 
         var podeFinanceiro = permissoes.Contains(PermissaoAcesso.Financeiro);
         var podeMensagens = permissoes.Contains(PermissaoAcesso.Mensagens);
         var podeConversas = permissoes.Contains(PermissaoAcesso.Conversas);
+        var podeIntegracao = permissoes.Contains(PermissaoAcesso.IntegracaoWhatsApp);
 
         var fusoConta = await dbContext.ConfiguracoesAtendimento.AsNoTracking()
             .Where(item => item.ContaPsicologoId == contaPsicologoId && item.Ativo)
@@ -170,6 +172,11 @@ public sealed class PainelService(AppDbContext dbContext, TimeProvider? relogio 
                     conversa.AtendimentoHumanoNecessario,
                 cancellationToken);
 
+        // Só a contagem: o conteúdo das respostas continua restrito à conversa.
+        var enviosNaoEntregues = podeConversas || podeIntegracao
+            ? await EnviosNaoEntregues.ContarAsync(dbContext, contaPsicologoId, agora, cancellationToken)
+            : 0;
+
         var notificacoesNaoLidas = await dbContext.Notificacoes
             .AsNoTracking()
             .CountAsync(
@@ -262,7 +269,9 @@ public sealed class PainelService(AppDbContext dbContext, TimeProvider? relogio 
                 lembretesFalhosHoje,
                 conversasAtendimentoHumano,
                 notificacoesNaoLidas,
-                consultasHoje.Count),
+                consultasHoje.Count,
+                enviosNaoEntregues,
+                podeIntegracao),
             proximas,
             semDesfecho,
             await ObterAniversariantesAsync(contaPsicologoId, hoje, podePacientes, cancellationToken),
@@ -352,9 +361,25 @@ public sealed class PainelService(AppDbContext dbContext, TimeProvider? relogio 
         int lembretesFalhosHoje,
         int conversasAtendimentoHumano,
         int notificacoesNaoLidas,
-        int consultasHoje)
+        int consultasHoje,
+        int enviosNaoEntregues = 0,
+        bool podeIntegracao = false)
     {
         var prioridades = new List<PainelPrioridadeResponse>();
+
+        // Resposta que não chegou deixa o paciente sem retorno: vem antes de tudo.
+        if (enviosNaoEntregues > 0)
+        {
+            prioridades.Add(new PainelPrioridadeResponse(
+                "Respostas do WhatsApp não entregues",
+                FormatarQuantidade(
+                    enviosNaoEntregues,
+                    "resposta não chegou ao paciente nas últimas 24 horas. Confira a conexão do número.",
+                    "respostas não chegaram aos pacientes nas últimas 24 horas. Confira a conexão do número."),
+                "erro",
+                podeIntegracao ? "/configuracoes/whatsapp" : "/conversas",
+                podeIntegracao ? "Conferir conexão" : "Abrir conversas"));
+        }
 
         if (conversasAtendimentoHumano > 0)
         {

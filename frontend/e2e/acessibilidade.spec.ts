@@ -13,6 +13,11 @@ const conta = {
 
 /** Regras WCAG 2.x A e AA. As violações saem no relatório do teste com o seletor de cada elemento. */
 async function violacoes(pagina: Page, escopo?: string) {
+  // Mesmo com movimento reduzido, a entrada faz um esmaecimento curto; medir no meio dele
+  // acusa contraste de um quadro intermediário, não da tela que a pessoa lê.
+  await pagina.waitForFunction(() =>
+    document.getAnimations().every((animacao) => animacao.playState !== 'running'),
+  );
   const verificador = new AxeBuilder({ page: pagina })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']);
   // Com um modal aberto, o fundo está coberto pelo scrim. A página é verificada

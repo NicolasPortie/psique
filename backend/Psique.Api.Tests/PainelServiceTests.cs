@@ -65,6 +65,44 @@ public sealed class PainelServiceTests
         Assert.Equal(25, resultado.TotalSemDesfecho);
     }
 
+    [Fact]
+    public async Task RespostasNaoEntregues_ViramAlertaSemContarLembreteEncerradoOuAntigo()
+    {
+        await using var contexto = CriarContexto();
+        var contaId = Guid.NewGuid();
+        var usuarioId = Guid.NewGuid();
+        var conversaId = Guid.NewGuid();
+        var agora = new DateTimeOffset(2026, 11, 19, 18, 0, 0, TimeSpan.Zero);
+        contexto.AddRange(
+            new ContaPsicologo { Id = contaId },
+            new Usuario { Id = usuarioId, ContaPsicologoId = contaId, NomeCompleto = "Ana Silva", Email = "ana@teste.local", SenhaHash = "hash", Perfil = PerfilUsuario.Psicologo });
+        MensagemWhatsApp Saida(Action<MensagemWhatsApp> ajustar)
+        {
+            var mensagem = new MensagemWhatsApp
+            {
+                Id = Guid.NewGuid(), ContaPsicologoId = contaId, ConversaWhatsAppId = conversaId, Direcao = DirecaoMensagem.Saida,
+                Status = StatusMensagemWhatsApp.Falhou, EnvioIniciadoEm = agora.AddHours(-1), CriadoEm = agora.AddHours(-1),
+            };
+            ajustar(mensagem);
+            return mensagem;
+        }
+        contexto.AddRange(
+            Saida(_ => { }),
+            Saida(m => m.LembreteId = Guid.NewGuid()),
+            Saida(m => m.EnvioIniciadoEm = null),
+            Saida(m => m.CriadoEm = agora.AddDays(-2)),
+            Saida(m => m.Status = StatusMensagemWhatsApp.Entregue),
+            Saida(m => m.ContaPsicologoId = Guid.NewGuid()));
+        await contexto.SaveChangesAsync();
+
+        var resultado = await new PainelService(contexto, new RelogioFixo(agora)).ObterResumoAsync(usuarioId, contaId, CancellationToken.None);
+
+        var alerta = resultado.Prioridades.First();
+        Assert.Equal("Respostas do WhatsApp não entregues", alerta.Titulo);
+        Assert.StartsWith("1 resposta não chegou", alerta.Mensagem);
+        Assert.Equal("/configuracoes/whatsapp", alerta.Rota);
+    }
+
     private sealed class RelogioFixo(DateTimeOffset agora) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => agora;

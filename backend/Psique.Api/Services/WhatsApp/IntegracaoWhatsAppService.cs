@@ -21,7 +21,11 @@ public sealed partial class IntegracaoWhatsAppService(
     {
         await autorizacao.ObterUsuarioAtivoAsync(usuarioId, contaId, cancellationToken);
         var integracao = await ObterIntegracaoAsync(contaId, rastrear: false, cancellationToken);
-        return integracao is null ? null : Mapear(integracao);
+        if (integracao is null) return null;
+        return Mapear(integracao) with
+        {
+            EnviosNaoEntregues24h = await EnviosNaoEntregues.ContarAsync(dbContext, contaId, DateTimeOffset.UtcNow, cancellationToken)
+        };
     }
 
     public async Task<IntegracaoWhatsAppResponse> SalvarAsync(

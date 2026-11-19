@@ -20,6 +20,8 @@ export interface IntegracaoWhatsApp {
   ultimaConexaoTestadaEm: string | null;
   criadoEm: string;
   atualizadoEm: string | null;
+  /** Respostas (assistente ou equipe) que tentaram sair e não chegaram, nas últimas 24 horas. Lembretes à parte. */
+  enviosNaoEntregues24h?: number;
 }
 
 export interface SalvarIntegracaoRequest {

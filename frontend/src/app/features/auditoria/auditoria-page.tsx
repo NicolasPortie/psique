@@ -86,7 +86,7 @@ export default function AuditoriaPage() {
         descricao="Quem fez o quê e quando, do mais recente para o mais antigo. Os registros não podem ser alterados nem apagados."
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_11rem_11rem_auto] lg:items-end">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_11rem_11rem_auto] xl:items-end">
         <Campo rotulo="O que aconteceu">
           <Selecao
             opcoes={opcoesAcao}

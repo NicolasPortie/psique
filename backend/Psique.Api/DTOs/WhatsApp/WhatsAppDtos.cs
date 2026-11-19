@@ -16,7 +16,8 @@ public sealed record IntegracaoWhatsAppResponse(
     DateTimeOffset? UltimaConexaoTestadaEm,
     DateTimeOffset CriadoEm,
     DateTimeOffset? AtualizadoEm,
-    string? Instancia = null);
+    string? Instancia = null,
+    int EnviosNaoEntregues24h = 0);
 
 public sealed class SalvarIntegracaoWhatsAppRequest
 {

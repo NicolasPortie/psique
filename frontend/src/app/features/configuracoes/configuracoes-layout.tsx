@@ -67,7 +67,7 @@ const grupos: Array<{ id: string; rotulo: string; secoes: SecaoConfiguracao[] }>
   },
 ];
 
-/** Hub das configurações: subnavegação lateral (faixa rolável no celular) e a seção ativa ao lado. */
+/** Hub das configurações: subnavegação lateral só a partir de xl; abaixo disso, faixa rolável no topo, para não espremer a seção ao lado do menu principal. */
 export function ConfiguracoesLayout() {
   const { acessoGestao, pode } = usePermissoes();
   const visiveis = grupos
@@ -81,19 +81,19 @@ export function ConfiguracoesLayout() {
 
   return (
     <ContextoAlinhamentoPagina value="inicio">
-      <div className="mx-auto grid max-w-7xl 2xl:max-w-[90rem] grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-6 lg:grid-cols-[13.5rem_minmax(0,1fr)]">
+      <div className="mx-auto grid max-w-7xl 2xl:max-w-[90rem] grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-6 xl:grid-cols-[13.5rem_minmax(0,1fr)]">
         <nav
           aria-label="Seções de configurações"
-          className="min-w-0 lg:sticky lg:top-9 lg:self-start"
+          className="min-w-0 xl:sticky xl:top-9 xl:self-start"
         >
-          <p className="mb-2 text-sm font-medium text-ink-muted lg:px-2.5 lg:text-lg lg:font-semibold lg:text-ink">
+          <p className="mb-2 text-sm font-medium text-ink-muted xl:px-2.5 xl:text-lg xl:font-semibold xl:text-ink">
             Configurações
           </p>
-          <div className="sem-barra -mx-4 overflow-x-auto px-4 lg:mx-0 lg:overflow-visible lg:px-0">
-            <div className="flex gap-x-6 lg:grid lg:gap-y-4">
+          <div className="sem-barra -mx-4 overflow-x-auto px-4 xl:mx-0 xl:overflow-visible xl:px-0">
+            <div className="flex gap-x-6 xl:grid xl:gap-y-4">
               {visiveis.map((grupo) => (
-                <div key={grupo.id} className="flex shrink-0 gap-1 lg:grid lg:gap-0.5">
-                  <p className="hidden px-2.5 pb-1 text-xs font-medium text-ink-faint lg:block">
+                <div key={grupo.id} className="flex shrink-0 gap-1 xl:grid xl:gap-0.5">
+                  <p className="hidden px-2.5 pb-1 text-xs font-medium text-ink-faint xl:block">
                     {grupo.rotulo}
                   </p>
                   {grupo.secoes.map(({ rota, rotulo, icone: Icone }) => (
