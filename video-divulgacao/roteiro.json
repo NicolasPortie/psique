@@ -1,0 +1,51 @@
+{
+  "voz": "pt-BR-FranciscaNeural",
+  "velocidade": "+4%",
+  "cenas": [
+    {
+      "id": "abertura",
+      "titulo": "Seu consultório na palma da mão",
+      "fala": "Seu consultório inteiro, na palma da mão."
+    },
+    {
+      "id": "hoje",
+      "titulo": "Seu dia, numa tela só",
+      "fala": "Abriu a Psique? Seu dia já está pronto: a próxima sessão e a agenda de hoje, tudo numa tela só."
+    },
+    {
+      "id": "agendar",
+      "titulo": "Agendar em poucos toques",
+      "fala": "Marcar uma consulta leva poucos toques. Escolha o paciente, toque num horário livre e, se quiser, repita toda semana."
+    },
+    {
+      "id": "fechar",
+      "titulo": "Sessão fechada em um toque",
+      "fala": "Terminou a sessão? Marque como realizada, ou faltou, com um único toque."
+    },
+    {
+      "id": "paciente",
+      "titulo": "Tudo do paciente num lugar",
+      "fala": "Cada paciente tem uma ficha completa: consultas, cobranças, documentos e o prontuário, que só você acessa."
+    },
+    {
+      "id": "financeiro",
+      "titulo": "Receber e emitir recibo",
+      "fala": "Recebeu? Toque em receber e emita o recibo na hora. Sem planilha, sem complicação."
+    },
+    {
+      "id": "lembretes",
+      "titulo": "Lembretes no automático",
+      "fala": "Com o WhatsApp conectado, os lembretes saem sozinhos e o paciente confirma a consulta por lá."
+    },
+    {
+      "id": "controle",
+      "titulo": "Você no controle de tudo",
+      "fala": "E você no controle de tudo: dados protegidos, acesso por perfil e uma tela de privacidade a um toque."
+    },
+    {
+      "id": "final",
+      "titulo": "O consultório em ordem. O cuidado em primeiro lugar.",
+      "fala": "Psique. O consultório em ordem. O cuidado em primeiro lugar."
+    }
+  ]
+}
