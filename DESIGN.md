@@ -181,7 +181,7 @@ O login estende a identidade existente: cabeçalho comum com marca e menu de apa
 
 O formulário tem largura máxima de 384 px, título "Acessar meu consultório" em Jost (32 px, 40 px a partir de 640 px), campos e ação principal de 48 px. Recuperação de senha, cadastro e links legais têm alvos de pelo menos 44 px. Informações legais ficam no rodapé. Sem slogans, métricas ou marcas de estado usadas como decoração.
 
-Na chegada, as duas metades da marca se encontram em 280 ms; a foto abre por `clip-path` e opacidade em 300 ms; cabeçalho, formulário e convite de cadastro entram em 220 ms com intervalos de 40 ms. A seta de "Entrar" se desloca em 150 ms no foco ou no hover com ponteiro fino. Usa-se o `--ease-out` existente, sem repetição e sem impedir a digitação; `prefers-reduced-motion` remove esses movimentos. As telas internas seguem a mesma linha, em escala menor (ver "Movimento das telas internas").
+Na chegada, as duas metades da marca se encontram em 640 ms; a foto abre como cortina, de baixo para cima, em 1,1 s, enquanto a imagem assenta de 1,12 para 1; título, texto, cada campo, botão e convite de cadastro sobem 14 px e saem de um leve desfoque em 620 ms, com intervalos de 60–70 ms. Depois disso a foto respira: um zoom de 4,5% que vai e volta em 26 s, quase parado. Um erro de acesso balança o aviso uma vez (420 ms). A seta de "Entrar" se desloca no foco ou no hover com ponteiro fino. Usa-se o `--ease-out` existente, sem impedir a digitação; `prefers-reduced-motion` remove esses movimentos. As telas internas seguem a mesma linha, em escala menor (ver "Movimento das telas internas").
 
 ### Tabela e lista (`Tabela`, `ListaRegulada`)
 
@@ -222,8 +222,8 @@ Vocabulário em `frontend/src/app/styles/movimento.css`, aplicado pelos primitiv
 
 | Onde | Movimento | Por quê |
 | --- | --- | --- |
-| `Pagina` (cabeçalho e seções) | sobe 4 px e aparece em 200 ms, cascata de 30 ms até o 4º bloco | evita a troca seca de tela |
-| `ListaRegulada` | linhas sobem 4 px em 180 ms, cascata de 25 ms até a 5ª | mostra o que chegou |
+| `Pagina` (cabeçalho e seções) | sobe 8 px e aparece em 320 ms, cascata de 45 ms até o 5º bloco | evita a troca seca de tela |
+| `ListaRegulada` | linhas sobem 8 px em 280 ms, cascata de 35 ms até a 6ª | mostra o que chegou |
 | `Tabela` | aparece em 140 ms | substitui o esqueleto sem salto |
 | `Abas` | sublinhado desliza por `clip-path` em 240 ms; painel aparece em 180 ms | indica para onde se foi |
 | Erro de `Campo`, `Aviso`, detalhe expandido, `<details>` | desce 3 px e aparece em 180 ms | a mensagem nasce onde se lê |
@@ -231,6 +231,10 @@ Vocabulário em `frontend/src/app/styles/movimento.css`, aplicado pelos primitiv
 | Selo do sino | assenta a cada mudança de contagem | sinaliza a novidade |
 | Barras da semana (Hoje) | crescem por `clip-path` até o valor na primeira pintura, 30 ms entre dias | leitura da carga da semana |
 | Barra inferior do celular | pílula de `accent-wash` abre atrás do ícone ativo; o ícone afunda a 0,94 no toque | estado ativo além da cor, retorno ao toque |
+| Navegação lateral | fio de acento cresce ao lado do item atual; o ícone avança 1 px no hover | onde se está, além da cor |
+| Setas de ação (`ArrowRight`) e botão principal | a seta avança 3 px; o botão principal sobe 1 px com sombra no acento (só ponteiro fino) | convida ao clique sem chamar atenção |
+| Régua do dia (Hoje) | blocos se estendem da esquerda, 70 ms entre consultas; a linha "agora" desce e ganha um ponto que pulsa a cada 2,4 s | o dia se monta; o presente fica vivo |
+| Próxima sessão (Hoje) | uma luz atravessa o fundo do cartão uma vez; a menos de 30 min, um ponto pulsa ao lado do título | destaque do que vem a seguir |
 | Troca de tema | um esmaecimento de 200 ms da tela inteira (View Transitions) | evita cada cor transicionar sozinha |
 
 Ficam de fora, de propósito: a grade semanal da agenda (dado denso, consultado dezenas de vezes ao dia), recolher o trilho (moveria o layout da página inteira) e qualquer movimento ligado a atalho de teclado. Entradas usam preenchimento `backwards`, para não deixar `transform` que prenderia filhos `fixed`. Com movimento reduzido, nada se desloca: restam esmaecimentos de 120 ms; o balanço, o cursor que pisca e as cascatas somem.

@@ -22,7 +22,7 @@ export function LinkNavegacao({ item, recolhido = false, aoNavegar }: LinkNavega
       aria-current={ativo ? 'page' : undefined}
       aria-label={recolhido ? rotulo : undefined}
       className={cn(
-          'flex h-8 items-center gap-2.5 rounded-md text-sm font-medium no-underline',
+          'link-navegacao flex h-8 items-center gap-2.5 rounded-md text-sm font-medium no-underline',
           'transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.98] pointer-coarse:h-11 pointer-coarse:text-base',
           recolhido ? 'justify-center' : 'px-2.5',
           ativo ? 'bg-accent-wash text-accent-ink' : 'text-ink-muted hover:bg-hover hover:text-ink',

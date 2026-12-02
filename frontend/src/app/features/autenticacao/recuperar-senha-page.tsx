@@ -53,7 +53,7 @@ export default function RecuperarSenhaPage() {
   }
 
   return (
-    <div className="grid gap-8">
+    <div className="acesso-formulario grid gap-8">
       <header className="grid gap-1.5">
         <h1 className="text-2xl font-semibold tracking-[-0.015em]">Recuperar senha</h1>
         <p className="text-base text-ink-muted">

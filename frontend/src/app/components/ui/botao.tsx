@@ -12,14 +12,14 @@ import { cn } from './cn';
 const estiloBotao = cva(
   [
     'relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium',
-    'transition-[background-color,border-color,color,scale] duration-150 ease-out',
+    'transition-[background-color,border-color,color,scale,translate,box-shadow] duration-150 ease-out',
     'enabled:active:scale-[0.96] aria-disabled:pointer-events-none aria-disabled:opacity-50',
     'disabled:cursor-not-allowed disabled:opacity-50',
   ],
   {
     variants: {
       variante: {
-        primario: 'bg-accent text-on-accent hover:bg-accent-hover',
+        primario: 'botao-primario bg-accent text-on-accent hover:bg-accent-hover',
         secundario: 'border border-line-strong bg-field text-ink hover:bg-hover',
         discreto: 'text-ink-muted hover:bg-hover hover:text-ink',
         perigo: 'bg-danger text-on-accent hover:bg-danger-hover',

@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+
 import { descreverEstado, type TomEstado } from '../../../core/dominio/estado';
 import { useAgora } from '../../../core/hooks/use-agora';
 import { cn } from '../../../components/ui/cn';
@@ -42,13 +44,13 @@ export function ReguaDoDia({ consultas }: { consultas: PainelResumo['consultasHo
             <span
               key={consulta.id}
               title={`${consulta.horarioInicio.slice(0, 5)} · ${consulta.paciente}`}
-              className={cn('absolute top-0 h-7 rounded-sm border', estiloBloco[estado.tom])}
-              style={{ left: posicao(inicio), width: `calc(${(consulta.duracaoMinutos / totalMinutos) * 100}% - 2px)` }}
+              className={cn('bloco-regua absolute top-0 h-7 rounded-sm border', estiloBloco[estado.tom])}
+              style={{ '--ordem': indice, left: posicao(inicio), width: `calc(${(consulta.duracaoMinutos / totalMinutos) * 100}% - 2px)` } as CSSProperties}
             />
           );
         })}
         {agoraNaJanela ? (
-          <span className="absolute -top-1.5 bottom-[-6px] w-0.5 rounded-full bg-ink" style={{ left: posicao(minutosAgora) }} />
+          <span className="regua-agora absolute -top-1.5 bottom-[-6px] w-0.5 rounded-full bg-ink" style={{ left: posicao(minutosAgora) }} />
         ) : null}
       </div>
       <div className="absolute inset-x-0 bottom-0 h-6 border-t border-line-strong">
