@@ -115,7 +115,9 @@ public sealed class PainelServiceTests
         var contaId = Guid.NewGuid();
         var outraContaId = Guid.NewGuid();
         var usuarioId = Guid.NewGuid();
-        var hoje = DateTimeOffset.Now;
+        // Relogio fixo: com DateTimeOffset.Now o teste falhava quando o dia em UTC
+        // (runner do CI) ja era outro no fuso padrao do consultorio.
+        var agora = new DateTimeOffset(2026, 11, 19, 15, 0, 0, TimeSpan.Zero);
 
         var conta = new ContaPsicologo
         {
@@ -175,8 +177,8 @@ public sealed class PainelServiceTests
                 ContaPsicologoId = contaId,
                 PacienteId = paciente.Id,
                 TipoAtendimentoId = tipo.Id,
-                InicioEm = hoje.Date.AddHours(9),
-                FimEm = hoje.Date.AddHours(10),
+                InicioEm = agora.AddHours(3),
+                FimEm = agora.AddHours(4),
                 Status = StatusConsulta.Confirmada,
                 Modalidade = ModalidadeAtendimento.Online
             },
@@ -186,8 +188,8 @@ public sealed class PainelServiceTests
                 ContaPsicologoId = outraContaId,
                 PacienteId = outroPaciente.Id,
                 TipoAtendimentoId = Guid.NewGuid(),
-                InicioEm = hoje.Date.AddHours(11),
-                FimEm = hoje.Date.AddHours(12),
+                InicioEm = agora.AddHours(5),
+                FimEm = agora.AddHours(6),
                 Status = StatusConsulta.Confirmada,
                 Modalidade = ModalidadeAtendimento.Presencial
             },
@@ -209,7 +211,7 @@ public sealed class PainelServiceTests
             });
         await contexto.SaveChangesAsync();
 
-        var service = new PainelService(contexto);
+        var service = new PainelService(contexto, new RelogioFixo(agora));
 
         var resumo = await service.ObterResumoAsync(
             usuarioId,

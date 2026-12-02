@@ -122,9 +122,10 @@ preserve essas chaves para conseguir ler dados já criptografados.
 
 ## Evidências de verificação
 
-A revisão local de novembro de 2026 executou 247 testes do back-end sem falhas
-nem exclusões, com SQL Server, Redis e SMTP descartáveis, incluindo restauração.
-Também passaram 153 testes do front-end, build e lint. As jornadas no navegador
+O GitHub Actions roda a cada push cerca de 300 testes do back-end (com SQL Server
+descartável) e 191 testes do front-end, além de lint, checagem de tipos, contraste,
+build e `npm audit`. A revisão local de novembro de 2026 também exercitou Redis,
+SMTP e restauração de backup. As jornadas no navegador
 foram verificadas em desktop e mobile, incluindo permissões, sessão entre abas,
 console, temas e larguras de 390 e 320 px.
 
