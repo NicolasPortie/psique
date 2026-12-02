@@ -242,42 +242,70 @@
   animation-delay: calc(var(--ordem, 0) * 100ms);
 }
 
-/* No acesso, as duas metades do símbolo se encontram uma única vez. */
+/*
+ * Chegada ao acesso, em três tempos: a marca se forma, a fotografia abre como uma
+ * cortina de baixo para cima e o formulário assenta linha a linha. Depois disso a
+ * foto respira devagar (um zoom quase parado), para a tela não parecer estática.
+ */
 .marca-acesso svg path {
-  animation: psique-encontrar 280ms var(--ease-out);
+  animation: psique-encontrar 640ms var(--ease-out) backwards;
 }
 
 .marca-acesso svg path:first-of-type {
-  --origem-vinculo: -6px;
+  --origem-vinculo: -7px;
 }
 
 .marca-acesso svg path:last-of-type {
-  --origem-vinculo: 6px;
+  --origem-vinculo: 7px;
+  animation-delay: 60ms;
+}
+
+.marca-acesso > span {
+  animation: acesso-apresentar 560ms var(--ease-out) 120ms backwards;
 }
 
 .acesso-fotografia {
-  animation: consultorio-abrir 300ms var(--ease-out);
+  animation: consultorio-abrir 1100ms var(--ease-out) 80ms backwards;
 }
 
-.acesso-formulario > header,
-.acesso-formulario > form,
+.acesso-fotografia > img {
+  transform-origin: 50% 70%;
+  animation:
+    foto-assentar 1800ms var(--ease-out) 80ms backwards,
+    foto-respirar 26s ease-in-out 1880ms infinite alternate;
+}
+
+/* Cada linha do formulário chega em sequência: título, texto, campos, botão, convite. */
+.acesso-formulario > header > *,
+.acesso-formulario > form > *,
 .acesso-formulario > p {
-  animation: acesso-apresentar 220ms var(--ease-out) backwards;
+  animation: acesso-apresentar 620ms var(--ease-out) backwards;
 }
 
-.acesso-formulario > form { animation-delay: 40ms; }
-.acesso-formulario > p { animation-delay: 80ms; }
+.acesso-formulario > header > :nth-child(1) { animation-delay: 160ms; }
+.acesso-formulario > header > :nth-child(2) { animation-delay: 230ms; }
+.acesso-formulario > form > :nth-child(1) { animation-delay: 300ms; }
+.acesso-formulario > form > :nth-child(2) { animation-delay: 360ms; }
+.acesso-formulario > form > :nth-child(3) { animation-delay: 420ms; }
+.acesso-formulario > form > :nth-child(n + 4) { animation-delay: 460ms; }
+.acesso-formulario > p { animation-delay: 540ms; }
+
+/* Erro de acesso: um balanço curto, como quem nega com a cabeça. */
+.acesso-formulario .acesso-erro {
+  animation: acesso-negar 420ms var(--ease-out);
+  animation-delay: 0ms;
+}
 
 .acesso-seta {
   transition: transform 150ms var(--ease-out);
 }
 
 .cadastro-etapa {
-  animation: cadastro-avancar 180ms var(--ease-out);
+  animation: cadastro-avancar 260ms var(--ease-out);
 }
 
 @keyframes cadastro-avancar {
-  from { opacity: 0; transform: translateX(8px); }
+  from { opacity: 0; transform: translateX(12px); }
   to { opacity: 1; transform: translateX(0); }
 }
 
@@ -288,30 +316,51 @@
 .acesso-enviar:focus-visible .acesso-seta { transform: translateX(3px); }
 
 @media (hover: hover) and (pointer: fine) {
-  .acesso-enviar:enabled:hover .acesso-seta { transform: translateX(3px); }
+  .acesso-enviar:enabled:hover .acesso-seta { transform: translateX(4px); }
 }
 
 @keyframes acesso-apresentar {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(14px); filter: blur(4px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+@keyframes acesso-negar {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); }
+  88% { transform: translateX(1px); }
 }
 
 @keyframes psique-encontrar {
-  from { opacity: 0.25; transform: translateX(var(--origem-vinculo)); }
-  to { opacity: 1; transform: translateX(0); }
+  from { opacity: 0; transform: translateX(var(--origem-vinculo)) scale(0.9); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
 }
 
 @keyframes consultorio-abrir {
-  from { opacity: 0.5; clip-path: inset(0 0 0 6%); }
-  to { opacity: 1; clip-path: inset(0); }
+  from { opacity: 0; clip-path: inset(18% 0 0 0 round var(--radius-lg)); }
+  to { opacity: 1; clip-path: inset(0 round var(--radius-lg)); }
+}
+
+@keyframes foto-assentar {
+  from { transform: scale(1.12); }
+  to { transform: scale(1); }
+}
+
+@keyframes foto-respirar {
+  from { transform: scale(1); }
+  to { transform: scale(1.045) translate(-0.6%, -0.4%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .marca-acesso svg path,
+  .marca-acesso > span,
   .acesso-fotografia,
-  .acesso-formulario > header,
-  .acesso-formulario > form,
-  .acesso-formulario > p {
+  .acesso-fotografia > img,
+  .acesso-formulario > header > *,
+  .acesso-formulario > form > *,
+  .acesso-formulario > p,
+  .acesso-formulario .acesso-erro {
     animation: none;
   }
 

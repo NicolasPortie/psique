@@ -24,6 +24,8 @@ export default function LoginPage() {
   const [parametros] = useSearchParams();
   const [senhaVisivel, setSenhaVisivel] = useState(false);
   const [erroApi, setErroApi] = useState('');
+  /** Cada falha remonta o aviso, para o balanço se repetir mesmo com a mesma mensagem. */
+  const [falhas, setFalhas] = useState(0);
   const {
     register,
     handleSubmit,
@@ -37,6 +39,7 @@ export default function LoginPage() {
       await navigate(destinoSeguro(parametros.get('voltar')), { replace: true });
     } catch (erro) {
       setErroApi(mensagemDeErro(erro, 'Não foi possível entrar. Tente novamente.'));
+      setFalhas((atual) => atual + 1);
     }
   }
 
@@ -79,7 +82,7 @@ export default function LoginPage() {
           />
         </Campo>
 
-        {erroApi ? <Aviso tom="perigo">{erroApi}</Aviso> : null}
+        {erroApi ? <Aviso key={falhas} tom="perigo" className="acesso-erro">{erroApi}</Aviso> : null}
 
         <Botao type="submit" tamanho="grande" variante="primario" carregando={isSubmitting} className="acesso-enviar mt-1 h-12 w-full">
           Entrar

@@ -3,7 +3,7 @@
  *
  * Ferramenta usada o dia inteiro: o movimento orienta (de onde veio, o que mudou) e some
  * depressa. Trocar de tela e paginar acontecem dezenas de vezes por dia, então essas entradas
- * ficam quase imperceptíveis (até 200 ms, 4 px, cascatas de 30 ms limitadas aos primeiros
+ * são curtas, mas perceptíveis (até 320 ms, 8 px, cascatas de 45 ms limitadas aos primeiros
  * itens). Só transform, opacidade e clip-path, sempre com os tokens `--ease-*`.
  * Entradas usam preenchimento `backwards`: ao terminar, o elemento não guarda transform, que
  * criaria bloco de contenção para filhos `fixed` e `sticky`.
@@ -14,27 +14,29 @@
 /* ---- Página: cabeçalho e blocos chegam em cascata curta ------------------- */
 
 .animar-pagina > * {
-  animation: subir-pouco 200ms var(--ease-out) backwards;
+  animation: subir-pouco 320ms var(--ease-out) backwards;
 }
 
-.animar-pagina > :nth-child(2) { animation-delay: 30ms; }
-.animar-pagina > :nth-child(3) { animation-delay: 60ms; }
-.animar-pagina > :nth-child(n + 4) { animation-delay: 90ms; }
+.animar-pagina > :nth-child(2) { animation-delay: 45ms; }
+.animar-pagina > :nth-child(3) { animation-delay: 90ms; }
+.animar-pagina > :nth-child(4) { animation-delay: 135ms; }
+.animar-pagina > :nth-child(n + 5) { animation-delay: 170ms; }
 
 @keyframes subir-pouco {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0; transform: translateY(8px); }
 }
 
 /* ---- Listas: as primeiras linhas chegam uma a uma ------------------------ */
 
 .animar-lista > * {
-  animation: subir-pouco 180ms var(--ease-out) backwards;
+  animation: subir-pouco 280ms var(--ease-out) backwards;
 }
 
-.animar-lista > :nth-child(2) { animation-delay: 25ms; }
-.animar-lista > :nth-child(3) { animation-delay: 50ms; }
-.animar-lista > :nth-child(4) { animation-delay: 75ms; }
-.animar-lista > :nth-child(n + 5) { animation-delay: 100ms; }
+.animar-lista > :nth-child(2) { animation-delay: 35ms; }
+.animar-lista > :nth-child(3) { animation-delay: 70ms; }
+.animar-lista > :nth-child(4) { animation-delay: 105ms; }
+.animar-lista > :nth-child(5) { animation-delay: 140ms; }
+.animar-lista > :nth-child(n + 6) { animation-delay: 170ms; }
 
 /* ---- Surgir: mensagem que aparece no lugar (erro de campo, aviso, detalhe) - */
 
@@ -210,6 +212,163 @@ details[open] > summary ~ * {
   50% { opacity: 0; }
 }
 
+/* ---- Setas de ação: avançam um pouco quando o link ou botão é apontado ---- */
+
+.lucide-arrow-right {
+  transition: transform 180ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(a, button):hover > .lucide-arrow-right,
+  :is(a, button):hover > span > .lucide-arrow-right {
+    transform: translateX(3px);
+  }
+}
+
+/* ---- Botão principal: levanta um pixel e projeta a sombra no acento ------- */
+
+@media (hover: hover) and (pointer: fine) {
+  .botao-primario:enabled:hover,
+  a.botao-primario:hover {
+    translate: 0 -1px;
+    box-shadow: 0 8px 18px -10px color-mix(in oklch, var(--accent) 70%, transparent);
+  }
+}
+
+/* ---- Navegação lateral: o item atual ganha um fio de acento que cresce ---- */
+
+.link-navegacao {
+  position: relative;
+}
+
+.link-navegacao::before {
+  content: '';
+  position: absolute;
+  left: -0.5rem;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 9999px;
+  background: var(--accent);
+  transform: scaleY(0);
+  opacity: 0;
+  transition:
+    transform 260ms var(--ease-out),
+    opacity 160ms var(--ease-out);
+}
+
+.link-navegacao[aria-current='page']::before {
+  transform: scaleY(1);
+  opacity: 1;
+}
+
+.link-navegacao > svg {
+  transition: transform 180ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link-navegacao:hover > svg {
+    transform: translateX(1px) scale(1.06);
+  }
+}
+
+/* ---- Régua do dia: os blocos se estendem pela hora, um depois do outro ---- */
+
+.bloco-regua {
+  transform-origin: left center;
+  animation: bloco-estender 520ms var(--ease-out) backwards;
+  animation-delay: calc(120ms + var(--ordem, 0) * 70ms);
+}
+
+@keyframes bloco-estender {
+  from { opacity: 0; transform: scaleX(0.2); }
+}
+
+/* "Agora": a linha desce até a régua e ganha um ponto que pulsa devagar. */
+.regua-agora {
+  transform-origin: top;
+  animation: agora-descer 480ms var(--ease-out) 80ms backwards;
+}
+
+.regua-agora::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 9999px;
+  background: var(--ink);
+}
+
+.regua-agora::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 9999px;
+  background: var(--ink);
+  animation: pulso-vivo 2.4s var(--ease-out) infinite;
+}
+
+@keyframes agora-descer {
+  from { opacity: 0; transform: scaleY(0); }
+}
+
+/* ---- Indicador vivo: o que está para acontecer respira, sem piscar -------- */
+
+.pulso-vivo {
+  position: relative;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--accent);
+  vertical-align: middle;
+}
+
+.pulso-vivo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  animation: pulso-vivo 2.4s var(--ease-out) infinite;
+}
+
+@keyframes pulso-vivo {
+  from { opacity: 0.55; transform: scale(1); }
+  70%, to { opacity: 0; transform: scale(2.8); }
+}
+
+/* ---- Cartões em destaque: luz suave que atravessa uma vez na chegada ------ */
+
+.brilho-chegada {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* Atrás do conteúdo (z-index negativo dentro do próprio contexto): a luz passa no fundo, nunca sobre o texto. */
+.brilho-chegada::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, color-mix(in oklch, var(--surface) 55%, transparent) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: brilho-atravessar 1400ms var(--ease-in-out) 450ms forwards;
+}
+
+@keyframes brilho-atravessar {
+  to { transform: translateX(100%); }
+}
+
 /* ---- Troca de tema: um só esmaecimento da tela inteira ------------------- */
 
 ::view-transition-old(root),
@@ -242,7 +401,31 @@ details[open] > summary ~ * {
   .indicador-aba,
   .barra-semana,
   .pilula-navegacao,
-  .pilula-navegacao::before {
+  .pilula-navegacao::before,
+  .lucide-arrow-right,
+  .link-navegacao::before,
+  .link-navegacao > svg {
     transition: none;
+  }
+
+  .lucide-arrow-right,
+  .link-navegacao > svg {
+    transform: none !important;
+  }
+
+  .botao-primario {
+    translate: none !important;
+  }
+
+  .bloco-regua,
+  .regua-agora {
+    animation: conteudo-entrar 120ms linear backwards;
+  }
+
+  .regua-agora::after,
+  .pulso-vivo::after,
+  .brilho-chegada::after {
+    animation: none;
+    opacity: 0;
   }
 }

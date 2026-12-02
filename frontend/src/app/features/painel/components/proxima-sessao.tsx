@@ -20,10 +20,13 @@ export function ProximaSessao({ consulta }: { consulta: PainelConsulta }) {
   const emBreve = inicio.getTime() - agora.getTime() < 30 * 60_000;
 
   return (
-    <section aria-labelledby="proxima-sessao-titulo" className="animar-revelar grid gap-4 rounded-lg border border-accent-line bg-accent-wash p-4 sm:p-5">
+    <section aria-labelledby="proxima-sessao-titulo" className="animar-revelar brilho-chegada grid gap-4 rounded-lg border border-accent-line bg-accent-wash p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid gap-1">
-          <p className="text-sm font-medium text-accent-ink">Próxima sessão · {quandoSera(inicio, fim, agora)}</p>
+          <p className="flex items-center gap-2 text-sm font-medium text-accent-ink">
+            {emBreve ? <span className="pulso-vivo" aria-hidden="true" /> : null}
+            <span>Próxima sessão · {quandoSera(inicio, fim, agora)}</span>
+          </p>
           <h2 id="proxima-sessao-titulo" className="text-xl font-semibold text-ink">
             <Link to={`/pacientes/${consulta.pacienteId}`} className="text-ink no-underline hover:underline">
               {consulta.paciente}
