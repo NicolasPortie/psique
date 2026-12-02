@@ -37,7 +37,8 @@ async function prepararConta(request: APIRequestContext) {
 }
 
 test.describe('Rotina clínica', () => {
-  test('sessão realizada gera cobrança, que é recebida e vira recibo', async ({ page, request }) => {
+  // A cobrança automática do desfecho é coberta em ConsultasServiceTests: a API não cria consulta no passado.
+  test('consulta futura recusa desfecho; cobrança é recebida e vira recibo', async ({ page, request }) => {
     const erros: string[] = [];
     observarConsole(page, erros);
     const { token, tipoId, paciente } = await prepararConta(request);
@@ -52,8 +53,20 @@ test.describe('Rotina clínica', () => {
         modalidade: 'Presencial',
       }),
     );
-    // Realizada pela API: a cobrança nasce do desfecho, com o valor combinado com o paciente.
-    await dados(await chamarApi(request, 'PATCH', `/consultas/${consulta.id}/status`, token, { status: 'Realizada' }));
+    // Desfecho antes do início é recusado pela API, sem gerar cobrança.
+    for (const status of ['Realizada', 'NaoCompareceu']) {
+      const recusa = await chamarApi(request, 'PATCH', `/consultas/${consulta.id}/status`, token, { status });
+      expect(recusa.status(), await recusa.text()).toBe(422);
+    }
+    await dados(
+      await chamarApi(request, 'POST', '/pagamentos', token, {
+        pacienteId: paciente.id,
+        consultaId: consulta.id,
+        valor: 210,
+        formaPagamento: 'Pix',
+        vencimentoEm: horario.iso,
+      }),
+    );
 
     await entrar(page, conta.email, conta.senha);
     await page.goto(`/pacientes/${paciente.id}?aba=financeiro`);

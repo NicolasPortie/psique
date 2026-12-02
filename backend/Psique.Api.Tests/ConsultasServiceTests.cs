@@ -18,9 +18,11 @@ namespace Psique.Api.Tests;
 
 public sealed class ConsultasServiceTests
 {
-    private static async Task<Consulta> ConsultaPassadaAsync(AppDbContext contexto, Cenario cenario)
+    private static async Task<Consulta> ConsultaPassadaAsync(AppDbContext contexto, Cenario cenario) =>
+        await ConsultaComInicioAsync(contexto, cenario, DateTimeOffset.UtcNow.AddHours(-3));
+
+    private static async Task<Consulta> ConsultaComInicioAsync(AppDbContext contexto, Cenario cenario, DateTimeOffset inicio)
     {
-        var inicio = DateTimeOffset.UtcNow.AddHours(-3);
         var consulta = new Consulta
         {
             Id = Guid.NewGuid(),
@@ -88,6 +90,40 @@ public sealed class ConsultasServiceTests
         await Assert.ThrowsAsync<RegraNegocioException>(() => service.AlterarStatusAsync(
             cenario.UsuarioId, cenario.ContaId, consulta.Id, new AlterarStatusConsultaRequest { Status = StatusConsulta.Realizada }, null, null, CancellationToken.None));
         Assert.Equal(StatusConsulta.NaoCompareceu, (await contexto.Consultas.SingleAsync(x => x.Id == consulta.Id)).Status);
+    }
+
+    [Theory]
+    [InlineData(StatusConsulta.Realizada)]
+    [InlineData(StatusConsulta.NaoCompareceu)]
+    public async Task Desfecho_AntesDoInicio_DeveBloquearSemCobrar(StatusConsulta desfecho)
+    {
+        await using var contexto = CriarContexto();
+        var cenario = await CriarCenarioAsync(contexto);
+        cenario.Paciente.ValorSessao = 180;
+        var configuracao = await contexto.ConfiguracoesAtendimento.SingleAsync(x => x.ContaPsicologoId == cenario.ContaId);
+        configuracao.CobrarFalta = true;
+        await contexto.SaveChangesAsync();
+        var futura = await ConsultaComInicioAsync(contexto, cenario, DateTimeOffset.UtcNow.AddDays(2));
+        var service = CriarService(contexto);
+
+        var erro = await Assert.ThrowsAsync<RegraNegocioException>(() => service.AlterarStatusAsync(
+            cenario.UsuarioId, cenario.ContaId, futura.Id, new AlterarStatusConsultaRequest { Status = desfecho }, null, null, CancellationToken.None));
+
+        Assert.Equal(422, erro.StatusCode);
+        Assert.Equal(StatusConsulta.Confirmada, (await contexto.Consultas.SingleAsync(x => x.Id == futura.Id)).Status);
+        Assert.False(await contexto.Pagamentos.AnyAsync(x => x.ConsultaId == futura.Id));
+    }
+
+    [Fact]
+    public async Task Realizada_ComConsultaEmAndamento_DeveAceitar()
+    {
+        await using var contexto = CriarContexto();
+        var cenario = await CriarCenarioAsync(contexto);
+        var emAndamento = await ConsultaComInicioAsync(contexto, cenario, DateTimeOffset.UtcNow.AddMinutes(-10));
+
+        await CriarService(contexto).AlterarStatusAsync(cenario.UsuarioId, cenario.ContaId, emAndamento.Id, new AlterarStatusConsultaRequest { Status = StatusConsulta.Realizada }, null, null, CancellationToken.None);
+
+        Assert.Equal(StatusConsulta.Realizada, (await contexto.Consultas.SingleAsync(x => x.Id == emAndamento.Id)).Status);
     }
 
     [Fact]

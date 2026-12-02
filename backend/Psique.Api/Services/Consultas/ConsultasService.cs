@@ -312,6 +312,9 @@ public sealed partial class ConsultasService(
         // Falta também encerra a consulta: ela já pode ter gerado cobrança, e a tela não oferece desfazer.
         if (consulta.Status is StatusConsulta.Cancelada or StatusConsulta.Remarcada or StatusConsulta.Realizada or StatusConsulta.NaoCompareceu) throw new RegraNegocioException("Esta consulta não pode mais ter o status alterado.");
         if (request.Status is not (StatusConsulta.Confirmada or StatusConsulta.Cancelada or StatusConsulta.NaoCompareceu or StatusConsulta.Realizada)) throw new RegraNegocioException("Transição de status inválida.");
+        // Desfecho (realizada ou falta) só existe depois que a consulta começou; ambos podem gerar cobrança.
+        if (request.Status is StatusConsulta.Realizada or StatusConsulta.NaoCompareceu && consulta.InicioEm > DateTimeOffset.UtcNow)
+            throw new RegraNegocioException("A consulta ainda não começou. Registre se aconteceu ou se houve falta a partir do horário marcado.", StatusCodes.Status422UnprocessableEntity);
         var configuracao = await dbContext.ConfiguracoesAtendimento.AsNoTracking().SingleAsync(x => x.ContaPsicologoId == contaId && x.Ativo, ct);
         if (request.Status == StatusConsulta.Cancelada)
         {

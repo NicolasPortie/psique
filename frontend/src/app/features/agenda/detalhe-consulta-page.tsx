@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, CircleCheck, ExternalLink, FileHeart, FileText, Repeat, UserRound, UserX, XCircle } from 'lucide-react';
+import { CalendarClock, ExternalLink, FileHeart, FileText, Repeat, UserRound, UserX, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -153,17 +153,19 @@ export default function DetalheConsultaPage() {
   const urlSessaoOnline = consulta.linkOnline && /^https?:\/\//i.test(consulta.linkOnline) ? consulta.linkOnline : null;
   const linkProntuario = `/pacientes/${consulta.pacienteId}/prontuario?consultaId=${consulta.id}`;
   // Sessão que já passou e ficou sem desfecho: o que importa agora é dizer se aconteceu.
-  const passou = new Date(consulta.fimEm) <= new Date();
+  const agora = new Date();
+  const passou = new Date(consulta.fimEm) <= agora;
+  // Desfecho (realizada ou falta) só a partir do início; a API recusa antes disso.
+  const comecou = new Date(consulta.inicioEm) <= agora;
   const proximasNaSerie = consulta.proximasNaSerie ?? 0;
 
   const acoesSecundarias: ItemMenu[] = [
     ...(!finalizada
       ? [
           { rotulo: 'Remarcar…', icone: <CalendarClock size={16} />, aoSelecionar: () => setRemarcando(true) },
-          ...(consulta.status !== 'Confirmada' && !passou
-            ? [{ rotulo: 'Marcar como realizada', icone: <CircleCheck size={16} />, aoSelecionar: () => alterarStatus.mutate({ status: 'Realizada' }) }]
+          ...(comecou && !passou
+            ? [{ rotulo: 'Registrar não comparecimento…', icone: <UserX size={16} />, aoSelecionar: () => setAcaoPendente('nao-compareceu') }]
             : []),
-          ...(passou ? [] : [{ rotulo: 'Registrar não comparecimento…', icone: <UserX size={16} />, aoSelecionar: () => setAcaoPendente('nao-compareceu') }]),
           { rotulo: 'Cancelar consulta…', icone: <XCircle size={16} />, perigo: true, separador: true, aoSelecionar: () => setAcaoPendente('cancelar') },
           ...(consulta.serieId && proximasNaSerie > 0
             ? [{ rotulo: 'Cancelar esta e as próximas…', icone: <Repeat size={16} />, perigo: true, aoSelecionar: () => setAcaoPendente('cancelar-serie') }]
@@ -207,12 +209,12 @@ export default function DetalheConsultaPage() {
                 Faltou
               </Botao>
             ) : null}
-            {!finalizada && !passou && consulta.status !== 'Confirmada' ? (
+            {!finalizada && !comecou && consulta.status !== 'Confirmada' ? (
               <Botao variante="primario" carregando={alterarStatus.isPending} onClick={() => alterarStatus.mutate({ status: 'Confirmada' })}>
                 Confirmar consulta
               </Botao>
             ) : null}
-            {!finalizada && (passou || consulta.status === 'Confirmada') ? (
+            {!finalizada && comecou ? (
               <Botao variante="primario" carregando={alterarStatus.isPending} onClick={() => alterarStatus.mutate({ status: 'Realizada' })}>
                 Marcar como realizada
               </Botao>
