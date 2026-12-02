@@ -171,6 +171,8 @@ Os primitivos vivem em `frontend/src/app/components/ui/` e seguem o vocabulário
 
 Oito formas SVG, todas o mesmo círculo de 16 px em um ponto do preenchimento: contorno com ponto (agendada), metade preenchida (aguardando), cheio (confirmada), cheio com check (realizada), contorno riscado (cancelada), contorno com seta (remarcada), cheio com x (não compareceu) e ponto pequeno. `EstadoRotulado` mostra a marca e o rótulo numa pílula tingida pelo tom (`*-wash` com texto `*-ink`). Cada estado de domínio mapeia forma + tom + rótulo em `*.rotulos.ts` da própria feature. A cor nunca é o único portador de significado.
 
+Uma forma significa uma coisa só. As formas de estado não servem de enfeite nem de indicador genérico: "tem consultas neste dia", "não lida" e "informativo" usam o ponto pequeno (ou nada), nunca o anel ou o círculo cheio, que já querem dizer "Agendada" e "Confirmada" na legenda. O mesmo vale para os ícones da navegação: cada destino tem um ícone próprio, que não se repete em outro controle (o sino é só das notificações; Lembretes usa o calendário com relógio).
+
 ### Marca (`Marca`, `SimboloMarca`)
 
 Azulejo musgo com semicírculo em duas metades (porcelana e ocre) e a palavra "psique" em Jost. As cores vêm dos tokens `--marca-*`, então a marca acompanha o tema. A fonte da verdade do símbolo é `frontend/public/favicon.svg`; os ícones raster saem dele.

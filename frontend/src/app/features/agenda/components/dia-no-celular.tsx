@@ -5,7 +5,7 @@ import { EstadoVazio } from '../../../components/feedback/estados';
 import { BotaoLink } from '../../../components/ui/botao';
 import { cn } from '../../../components/ui/cn';
 import { ItemLista, ListaRegulada } from '../../../components/ui/lista';
-import { EstadoRotulado, MarcaEstado } from '../../../components/ui/marca-estado';
+import { EstadoRotulado } from '../../../components/ui/marca-estado';
 import { descreverEstado, rotuloDe } from '../../../core/dominio/estado';
 import {
   formatarDiaSemanaCurto,
@@ -51,7 +51,8 @@ export function SeletorDeDia({ dias, selecionado, consultas, hoje, aoSelecionar 
             <span className={cn('num grid size-7 place-items-center rounded-full text-base font-semibold', mesmoDia(dia, hoje) && !ativo && 'bg-accent text-on-accent')}>
               {dia.getDate()}
             </span>
-            <MarcaEstado forma={temCompromisso ? 'cheio' : 'anel'} tom={temCompromisso ? 'acento' : 'neutro'} tamanho={8} className={cn(!temCompromisso && 'opacity-40')} />
+            {/* Um ponto neutro, fora do vocabulário de estados: anel e círculo cheio já significam "Agendada" e "Confirmada" na legenda. */}
+            <span aria-hidden="true" className={cn('size-1.5 rounded-full', temCompromisso ? 'bg-ink-muted' : 'bg-transparent')} />
           </button>
         );
       })}

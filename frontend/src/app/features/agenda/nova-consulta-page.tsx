@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 import { Aviso } from '../../components/feedback/aviso';
 import { CarregandoPagina } from '../../components/feedback/esqueleto';
+import { useConfirmarSaida } from '../../components/feedback/confirmar-saida';
 import { notificar } from '../../components/feedback/notificar';
 import { CabecalhoPagina, Pagina, Secao } from '../../components/layout/pagina';
 import { Botao, BotaoLink } from '../../components/ui/botao';
@@ -72,7 +73,7 @@ export default function NovaConsultaPage() {
     control,
     handleSubmit,
     setValue,
-    formState: { errors, isSubmitting, dirtyFields },
+    formState: { errors, isSubmitting, dirtyFields, isDirty },
   } = useForm<Formulario>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -91,6 +92,7 @@ export default function NovaConsultaPage() {
       ocorrencias: '8',
     },
   });
+  const saida = useConfirmarSaida(isDirty);
 
   const tiposAtivos = (tiposQuery.data ?? []).filter((tipo) => tipo.ativo);
   const tipoId = useWatch({ control, name: 'tipoAtendimentoId' });
@@ -142,6 +144,7 @@ export default function NovaConsultaPage() {
         const datas = serie.ignoradas.map((item) => formatarDataCurta(item.inicioEm)).join(', ');
         notificar.info(`Ficaram de fora ${pluralizar(serie.ignoradas.length, 'data')} com o horário ocupado ou fora do atendimento: ${datas}.`);
       }
+      saida.liberar();
       if (primeira) await navigate(`/consultas/${primeira.id}`, { replace: true });
     },
     onError: (erro) => setErroApi(mensagemDeErro(erro, 'Não foi possível agendar a consulta.')),
@@ -187,6 +190,7 @@ export default function NovaConsultaPage() {
 
   return (
     <Pagina largura="estreita">
+      {saida.dialogo}
       <CabecalhoPagina
         titulo="Nova consulta"
         voltarPara={{ para: '/agenda', rotulo: 'Agenda' }}

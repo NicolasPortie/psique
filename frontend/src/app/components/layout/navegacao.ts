@@ -1,5 +1,5 @@
 import {
-  Bell,
+  CalendarClock,
   CalendarDays,
   ClipboardList,
   Clock3,
@@ -50,7 +50,7 @@ export const gruposNavegacao: GrupoNavegacao[] = [
     rotulo: 'Comunicação',
     itens: [
       { rota: '/conversas', rotulo: 'Conversas', icone: MessagesSquare, permissao: 'Conversas' },
-      { rota: '/lembretes', rotulo: 'Lembretes', icone: Bell, permissao: 'Mensagens' },
+      { rota: '/lembretes', rotulo: 'Lembretes', icone: CalendarClock, permissao: 'Mensagens' },
     ],
   },
   {

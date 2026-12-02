@@ -32,7 +32,8 @@ export function estadoDaPrioridade(tom: Prioridade['tom']): DescricaoEstado {
     case 'ok':
       return { rotulo: 'Em dia', tom: 'sucesso', marca: 'check' };
     default:
-      return { rotulo: 'Informativo', tom: 'neutro', marca: 'anel' };
+      // Ponto, não anel: o anel já quer dizer "Agendada" na legenda das consultas.
+      return { rotulo: 'Informativo', tom: 'neutro', marca: 'ponto' };
   }
 }
 

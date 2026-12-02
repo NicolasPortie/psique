@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, RotateCcw } from 'lucide-react';
+import { CalendarClock, RotateCcw } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { EsqueletoLinhas } from '../../components/feedback/esqueleto';
@@ -77,7 +77,7 @@ export default function LembretesPage() {
         <EstadoErro titulo="Lembretes indisponíveis" mensagem={mensagemDeErro(error, 'Tente novamente em instantes.')} aoTentarNovamente={() => void refetch()} recarregando={isFetching} />
       ) : data && data.itens.length === 0 ? (
         <EstadoVazio
-          icone={Bell}
+          icone={CalendarClock}
           titulo={status ? 'Nenhum lembrete neste filtro' : 'Nenhum lembrete ainda'}
           descricao={status ? 'Escolha outro estado para ver os demais lembretes.' : 'Os lembretes são programados quando você agenda consultas, segundo as regras da agenda.'}
           acao={
