@@ -179,7 +179,7 @@ export default function PagamentosPage() {
           )}
         </div>
         <div className="w-full sm:w-64">
-          <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Buscar paciente" aria-label="Buscar paciente" />
+          <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Filtrar cobranças por paciente" aria-label="Filtrar cobranças por paciente" />
         </div>
       </div>
 

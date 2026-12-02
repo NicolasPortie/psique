@@ -1,21 +1,32 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { createMemoryRouter, Link, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import FormularioPacientePage from './formulario-paciente-page';
 
 function renderNovo() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/pacientes/novo',
+        element: (
+          <>
+            <Link to="/pacientes">Ir para pacientes</Link>
+            <FormularioPacientePage />
+          </>
+        ),
+      },
+      { path: '/pacientes/:id', element: <p>Ficha aberta</p> },
+      { path: '/pacientes', element: <p>Lista de pacientes</p> },
+    ],
+    { initialEntries: ['/pacientes/novo'] },
+  );
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/pacientes/novo']}>
-        <Routes>
-          <Route path="/pacientes/novo" element={<FormularioPacientePage />} />
-          <Route path="/pacientes/:id" element={<p>Ficha aberta</p>} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
 }
@@ -69,5 +80,20 @@ describe('FormularioPacientePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar paciente' }));
 
     expect(await screen.findByText('Ficha aberta')).toBeVisible();
+  });
+  it('pergunta antes de sair com alterações não salvas e permite continuar editando', async () => {
+    const user = userEvent.setup();
+    renderNovo();
+
+    await user.type(await screen.findByLabelText('Nome completo'), 'Paciente Rascunho');
+    await user.click(screen.getByRole('link', { name: 'Ir para pacientes' }));
+
+    expect(await screen.findByRole('alertdialog', { name: 'Sair sem salvar?' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
+    expect(screen.getByLabelText('Nome completo')).toHaveValue('Paciente Rascunho');
+
+    await user.click(screen.getByRole('link', { name: 'Ir para pacientes' }));
+    await user.click(await screen.findByRole('button', { name: 'Sair sem salvar' }));
+    expect(await screen.findByText('Lista de pacientes')).toBeInTheDocument();
   });
 });

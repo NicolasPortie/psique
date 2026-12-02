@@ -237,7 +237,7 @@ export function GradeSemanal({ dias, consultas, bloqueios, horarios, janela, mos
                           setArrastando(null);
                           setDiaAlvo(null);
                         }}
-                        title={podeMover(consulta) ? 'Arraste para remarcar' : undefined}
+                        title={`${formatarHora(new Date(consulta.inicioEm))} · ${consulta.paciente} · ${consulta.tipoAtendimento}${podeMover(consulta) ? '\nArraste para remarcar' : ''}`}
                         className={cn('absolute', arrastando?.id === consulta.id && 'opacity-50')}
                         style={{
                           top: topo(recorte.de) + 1,

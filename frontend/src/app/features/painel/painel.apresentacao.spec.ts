@@ -41,6 +41,6 @@ describe('painel.apresentacao', () => {
     expect(estadoDaPrioridade('erro')).toMatchObject({ tom: 'perigo', marca: 'x' });
     expect(estadoDaPrioridade('atencao')).toMatchObject({ tom: 'aviso', marca: 'meio' });
     expect(estadoDaPrioridade('ok')).toMatchObject({ tom: 'sucesso', marca: 'check' });
-    expect(estadoDaPrioridade('neutro')).toMatchObject({ tom: 'neutro', marca: 'anel' });
+    expect(estadoDaPrioridade('neutro')).toMatchObject({ tom: 'neutro', marca: 'ponto' });
   });
 });

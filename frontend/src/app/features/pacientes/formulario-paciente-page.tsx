@@ -6,6 +6,7 @@ import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router';
 
 import { Aviso } from '../../components/feedback/aviso';
+import { useConfirmarSaida } from '../../components/feedback/confirmar-saida';
 import { CarregandoPagina } from '../../components/feedback/esqueleto';
 import { EstadoErro } from '../../components/feedback/estados';
 import { notificar } from '../../components/feedback/notificar';
@@ -59,13 +60,14 @@ export default function FormularioPacientePage() {
     reset,
     setValue,
     getValues,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormularioPacienteValores>({
     resolver: zodResolver(formularioPacienteSchema),
     defaultValues: valoresPadraoFormularioPaciente,
   });
   const { fields, append, remove } = useFieldArray({ control, name: 'contatosAdicionais' });
   const modoCobranca = useWatch({ control, name: 'modoCobranca' });
+  const saida = useConfirmarSaida(isDirty);
 
   useEffect(() => {
     if (detalheQuery.data) reset(pacienteParaFormulario(detalheQuery.data));
@@ -80,6 +82,7 @@ export default function FormularioPacientePage() {
         queryClient.invalidateQueries({ queryKey: painelKeys.todos }),
       ]);
       notificar.sucesso('Paciente salvo.');
+      saida.liberar();
       await navigate(`/pacientes/${paciente.id}`, { replace: true });
     },
     onError: (erro) => setErroApi(mensagemDeErro(erro, 'Não foi possível salvar o paciente.')),
@@ -110,6 +113,7 @@ export default function FormularioPacientePage() {
 
   return (
     <Pagina largura="estreita">
+      {saida.dialogo}
       <CabecalhoPagina
         titulo={editando ? 'Editar paciente' : 'Novo paciente'}
         voltarPara={editando ? { para: `/pacientes/${id}`, rotulo: detalheQuery.data?.nomeCompleto ?? 'Paciente' } : { para: '/pacientes', rotulo: 'Pacientes' }}

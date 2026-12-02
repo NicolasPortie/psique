@@ -105,7 +105,8 @@ export default function NotificacoesPage() {
               const destino = destinoInterno(item.urlOrigem);
               return (
                 <ItemLista key={item.id} className="grid grid-cols-[1rem_1fr_auto] items-start gap-x-3">
-                  <MarcaEstado forma={item.lida ? 'anel' : 'cheio'} tom={item.lida ? 'neutro' : 'acento'} className="mt-1" />
+                  {/* Convenção de caixa de entrada: só a não lida leva ponto; anel e círculo cheio são estados de consulta. */}
+                  {item.lida ? <span aria-hidden="true" /> : <MarcaEstado forma="ponto" tom="acento" className="mt-1" />}
                   <div className="grid min-w-0 gap-0.5">
                     <p className={item.lida ? 'text-base text-ink-muted' : 'text-base font-semibold text-ink'}>
                       {destino ? (
