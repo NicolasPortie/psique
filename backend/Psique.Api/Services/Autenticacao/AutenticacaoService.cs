@@ -76,6 +76,14 @@ public sealed class AutenticacaoService(
         return await GerarAutenticacaoAsync(usuario, cancellationToken);
     }
 
+    public async Task<ImplantacaoResponse> ObterImplantacaoAsync(CancellationToken cancellationToken)
+    {
+        var local = implantacaoConfiguracao?.Value.EhLocal == true;
+        return new ImplantacaoResponse(
+            local ? ImplantacaoConfiguracao.ModoLocal : ImplantacaoConfiguracao.ModoHospedado,
+            local && !await dbContext.Usuarios.AnyAsync(cancellationToken));
+    }
+
     public async Task<ResultadoPrimeiroAcesso> ConfigurarPrimeiroAcessoAsync(
         PrimeiroAcessoRequest request,
         CancellationToken cancellationToken)
@@ -96,6 +104,9 @@ public sealed class AutenticacaoService(
             throw new RegraNegocioException("Este computador já tem um consultório configurado. Entre com seu e-mail e senha.", StatusCodes.Status409Conflict);
         }
 
+        await using var transacao = dbContext.Database.IsRelational()
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
         var codigoRecuperacao = GerarCodigoRecuperacao();
         var usuario = await GravarNovaContaAsync(
             NormalizarEmail(request.Email),
@@ -104,7 +115,10 @@ public sealed class AutenticacaoService(
             "Consultório configurado no primeiro acesso do app desktop.",
             cancellationToken);
 
-        return new ResultadoPrimeiroAcesso(await GerarAutenticacaoAsync(usuario, cancellationToken), codigoRecuperacao);
+        var autenticacao = await GerarAutenticacaoAsync(usuario, cancellationToken);
+        if (transacao is not null)
+            await transacao.CommitAsync(cancellationToken);
+        return new ResultadoPrimeiroAcesso(autenticacao, codigoRecuperacao);
     }
 
     public async Task<string> RecuperarAcessoLocalAsync(
@@ -118,6 +132,8 @@ public sealed class AutenticacaoService(
             throw new RegraNegocioException("Recurso não encontrado.", StatusCodes.Status404NotFound);
         }
 
+        await using var trava = await Shared.Concorrencia.TravaOperacao.AdquirirAsync(
+            dbContext, "recuperacao-local", cancellationToken);
         var email = NormalizarEmail(request.Email);
         string[] identificadores =
         [
@@ -151,7 +167,8 @@ public sealed class AutenticacaoService(
         usuario.CodigoRecuperacaoHash = protecaoDados.HashToken(NormalizarCodigoRecuperacao(novoCodigo));
         usuario.VersaoAutenticacao++;
         usuario.AtualizadoEm = DateTimeOffset.UtcNow;
-        await estadoAutenticacao.RevogarRefreshTokensUsuarioAsync(usuario.Id, cancellationToken);
+        // Limpe o contador antes de gravar. A versão persistida invalida JWTs e refresh tokens
+        // anteriores no mesmo commit que troca o código, inclusive quando o Redis está indisponível.
         await Task.WhenAll(identificadores.Select(identificador =>
             estadoAutenticacao.LimparTentativasLoginAsync(identificador, cancellationToken)));
         dbContext.LogsAuditoria.Add(CriarLog(
@@ -214,7 +231,7 @@ public sealed class AutenticacaoService(
             Descricao = descricaoAuditoria
         };
 
-        await using var transacao = dbContext.Database.IsRelational()
+        await using var transacao = dbContext.Database.IsRelational() && dbContext.Database.CurrentTransaction is null
             ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
             : null;
         dbContext.ContasPsicologo.Add(conta);
@@ -434,6 +451,9 @@ public sealed class AutenticacaoService(
         AlterarSenhaRequest request,
         CancellationToken cancellationToken)
     {
+        await using var trava = implantacaoConfiguracao?.Value.EhLocal == true
+            ? await Shared.Concorrencia.TravaOperacao.AdquirirAsync(dbContext, "recuperacao-local", cancellationToken)
+            : null;
         var identificador = CriarIdentificador("alterar-senha", usuarioId.ToString());
         var tentativas = await estadoAutenticacao.ObterTentativasLoginAsync(
             identificador,

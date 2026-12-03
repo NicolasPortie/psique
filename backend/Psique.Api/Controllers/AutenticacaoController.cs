@@ -1,4 +1,5 @@
 using Psique.Api.Shared;
+using Psique.Api.Configuracoes;
 using Psique.Api.DTOs.Autenticacao;
 using Psique.Api.Services.Autenticacao;
 using Psique.Api.Shared.Excecoes;
@@ -18,9 +19,38 @@ public sealed class AutenticacaoController(
     IConfirmacaoEmailCadastroService confirmacaoEmail)
     : ControllerAutenticadoBase
 {
+    [HttpGet("implantacao")]
+    public async Task<IActionResult> ObterImplantacao(CancellationToken cancellationToken) =>
+        Ok(RespostaApi<ImplantacaoResponse>.ComSucesso(
+            await autenticacaoService.ObterImplantacaoAsync(cancellationToken)));
+
+    [EnableRateLimiting("sem-sessao")]
+    [HttpPost("primeiro-acesso")]
+    [ModoImplantacao(ImplantacaoConfiguracao.ModoLocal)]
+    public async Task<IActionResult> ConfigurarPrimeiroAcesso(
+        PrimeiroAcessoRequest request, CancellationToken cancellationToken)
+    {
+        var resultado = await autenticacaoService.ConfigurarPrimeiroAcessoAsync(request, cancellationToken);
+        DefinirCookieRefreshToken(resultado.Autenticacao);
+        return StatusCode(StatusCodes.Status201Created, RespostaApi<PrimeiroAcessoResponse>.ComSucesso(
+            new PrimeiroAcessoResponse(resultado.Autenticacao.Resposta, resultado.CodigoRecuperacao)));
+    }
+
+    [EnableRateLimiting("sem-sessao")]
+    [HttpPost("recuperacao-local")]
+    [ModoImplantacao(ImplantacaoConfiguracao.ModoLocal)]
+    public async Task<IActionResult> RecuperarAcessoLocal(
+        RecuperarAcessoLocalRequest request, CancellationToken cancellationToken)
+    {
+        var codigo = await autenticacaoService.RecuperarAcessoLocalAsync(
+            request, HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken);
+        Response.Cookies.Delete(CookieRefreshToken, OpcoesCookieRefreshToken());
+        return Ok(RespostaApi<RecuperarAcessoLocalResponse>.ComSucesso(new RecuperarAcessoLocalResponse(codigo)));
+    }
+
     [EnableRateLimiting("sem-sessao")]
     [HttpPost("cadastro/codigo")]
-    [ModoImplantacao(Configuracoes.ImplantacaoConfiguracao.ModoHospedado)]
+    [ModoImplantacao(ImplantacaoConfiguracao.ModoHospedado)]
     public async Task<IActionResult> SolicitarCodigo([FromBody] SolicitarCodigoCadastroRequest request, CancellationToken cancellationToken)
     {
         var resposta = await confirmacaoEmail.SolicitarAsync(request, HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken);
@@ -29,7 +59,7 @@ public sealed class AutenticacaoController(
 
     [EnableRateLimiting("sem-sessao")]
     [HttpPost("cadastro/confirmar-email")]
-    [ModoImplantacao(Configuracoes.ImplantacaoConfiguracao.ModoHospedado)]
+    [ModoImplantacao(ImplantacaoConfiguracao.ModoHospedado)]
     public async Task<IActionResult> ConfirmarEmail([FromBody] ConfirmarEmailCadastroRequest request, CancellationToken cancellationToken)
     {
         var resposta = await confirmacaoEmail.ConfirmarAsync(request, cancellationToken);
@@ -41,7 +71,7 @@ public sealed class AutenticacaoController(
     // por IP puniria vários usuários atrás do mesmo endereço (um consultório, por exemplo).
     [EnableRateLimiting("sem-sessao")]
     [HttpPost("cadastro")]
-    [ModoImplantacao(Configuracoes.ImplantacaoConfiguracao.ModoHospedado)]
+    [ModoImplantacao(ImplantacaoConfiguracao.ModoHospedado)]
     [ProducesResponseType<RespostaApi<AutenticacaoResponse>>(StatusCodes.Status201Created)]
     public async Task<IActionResult> CriarConta(
         [FromBody] CriarContaRequest request,
@@ -80,6 +110,7 @@ public sealed class AutenticacaoController(
 
     [EnableRateLimiting("sem-sessao")]
     [HttpPost("recuperacao-senha/solicitar")]
+    [ModoImplantacao(ImplantacaoConfiguracao.ModoHospedado)]
     [ProducesResponseType<RespostaApi<object>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SolicitarRecuperacaoSenha(
         [FromBody] SolicitarRecuperacaoSenhaRequest request,
@@ -98,6 +129,7 @@ public sealed class AutenticacaoController(
 
     [EnableRateLimiting("sem-sessao")]
     [HttpPost("recuperacao-senha/redefinir")]
+    [ModoImplantacao(ImplantacaoConfiguracao.ModoHospedado)]
     [ProducesResponseType<RespostaApi<object>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> RedefinirSenha(
         [FromBody] RedefinirSenhaRequest request,
@@ -159,7 +191,7 @@ public sealed class AutenticacaoController(
 
         Response.Cookies.Delete(
             CookieRefreshToken,
-            new CookieOptions { Path = "/" });
+            OpcoesCookieRefreshToken());
         return NoContent();
     }
 
@@ -182,18 +214,17 @@ public sealed class AutenticacaoController(
 
     private void DefinirCookieRefreshToken(ResultadoAutenticacao resultado)
     {
-        Response.Cookies.Append(
-            CookieRefreshToken,
-            resultado.RefreshToken,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                // Development e app desktop (só loopback) podem rodar sem TLS; servidor hospedado exige cookie Secure.
-                Secure = Request.IsHttps || !Configuracoes.ImplantacaoConfiguracao.PermiteEstadoEmMemoria(configuracao, ambiente),
-                SameSite = SameSiteMode.Lax,
-                Expires = resultado.RefreshTokenExpiraEm,
-                Path = "/",
-                IsEssential = true
-            });
+        var opcoes = OpcoesCookieRefreshToken();
+        opcoes.Expires = resultado.RefreshTokenExpiraEm;
+        Response.Cookies.Append(CookieRefreshToken, resultado.RefreshToken, opcoes);
     }
+
+    private CookieOptions OpcoesCookieRefreshToken() => new()
+    {
+        HttpOnly = true,
+        Secure = Request.IsHttps || !ImplantacaoConfiguracao.PermiteEstadoEmMemoria(configuracao, ambiente),
+        SameSite = ImplantacaoConfiguracao.EhModoLocal(configuracao) ? SameSiteMode.Strict : SameSiteMode.Lax,
+        Path = "/",
+        IsEssential = true
+    };
 }

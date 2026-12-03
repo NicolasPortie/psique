@@ -41,14 +41,15 @@ descartáveis e revogação de sessão, aceitando memória só em Development. N
 Local há exatamente um processo da API, iniciado pelo Electron com trava de
 instância única. A memória do processo cumpre o mesmo papel, sem coordenação
 entre instâncias. O efeito colateral aceito é que bloqueios e sessões em memória
-somem quando o app fecha; sessões de refresh persistidas no banco continuam
-valendo.
+somem quando o app fecha. No modo Local sem Redis a pessoa entra novamente
+quando reabre o aplicativo.
 
 ### Primeiro acesso
 
 Sem e-mail, a primeira conta é criada pela tela de primeiro acesso. A API só
-aceita o pedido quando todas as condições valem, e responde 404 em qualquer
-outro caso:
+aceita o pedido quando todas as condições abaixo valem. A rota retorna 404 no
+modo Hospedado ou com um token incorreto. Com token correto e consultório já
+configurado, retorna 409. A proteção de loopback, host e origem responde 403.
 
 1. modo Local;
 2. conexão vinda de endereço de loopback;

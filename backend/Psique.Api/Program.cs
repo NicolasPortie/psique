@@ -88,6 +88,15 @@ var implantacao = builder.Configuration.GetSection(ImplantacaoConfiguracao.Secao
 if (implantacao.EhLocal && builder.Environment.IsDevelopment())
     throw new InvalidOperationException("O modo Local não roda como Development: os atalhos de desenvolvimento não valem no app do consultório.");
 
+if (implantacao.EhLocal)
+{
+    builder.WebHost.ConfigureKestrel(opcoes =>
+    {
+        opcoes.Configure(new ConfigurationBuilder().Build());
+        opcoes.Listen(IPAddress.Loopback, 0);
+    });
+}
+
 var dataProtection = builder.Services
     .AddDataProtection()
     .SetApplicationName("Psique");
@@ -130,9 +139,8 @@ if (!string.IsNullOrWhiteSpace(conexaoRedis))
     });
     builder.Services.AddScoped<IEstadoAutenticacao, EstadoAutenticacaoRedis>();
     builder.Services.AddScoped<IEstadoConfirmacaoEmail, EstadoConfirmacaoEmailRedis>();
-    dataProtection.PersistKeysToStackExchangeRedis(
-        redis,
-        "Psique:protecao-dados:chaves");
+    if (!implantacao.EhLocal)
+        dataProtection.PersistKeysToStackExchangeRedis(redis, "Psique:protecao-dados:chaves");
 }
 else if (implantacao.EhLocal)
 {
@@ -239,7 +247,7 @@ builder.Services.AddAuthorization(opcoes =>
 // Atrás de um proxy reverso (nginx, balanceador), o IP do cliente vem em X-Forwarded-For. Só se confia
 // nele quando a implantação declara o proxy, e apenas vindo de redes privadas: sem isso qualquer cliente
 // poderia forjar o cabeçalho e fugir dos limites por IP.
-if (builder.Configuration.GetValue<bool>("Rede:ConfiarEmProxyReverso"))
+if (!implantacao.EhLocal && builder.Configuration.GetValue<bool>("Rede:ConfiarEmProxyReverso"))
 {
     builder.Services.Configure<ForwardedHeadersOptions>(opcoes =>
     {
@@ -332,7 +340,7 @@ builder.Services.AddScoped<IBridgeWhatsAppService, BridgeWhatsAppService>();
 
 var app = builder.Build();
 
-if (builder.Configuration.GetValue<bool>("Rede:ConfiarEmProxyReverso"))
+if (!implantacao.EhLocal && builder.Configuration.GetValue<bool>("Rede:ConfiarEmProxyReverso"))
 {
     app.UseForwardedHeaders();
 }
@@ -355,24 +363,24 @@ if (implantacao.EhLocal)
 {
     app.UseMiddleware<SomenteLoopbackMiddleware>();
 }
-if (!string.IsNullOrWhiteSpace(implantacao.PastaFrontend))
+var arquivosFrontend = implantacao.EhLocal && !string.IsNullOrWhiteSpace(implantacao.PastaFrontend)
+    ? new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.GetFullPath(implantacao.PastaFrontend))
+    : null;
+if (arquivosFrontend is not null)
 {
-    var arquivosFrontend = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.GetFullPath(implantacao.PastaFrontend));
-    app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = arquivosFrontend });
-    app.UseStaticFiles(new StaticFileOptions { FileProvider = arquivosFrontend });
+    app.UseWhen(contexto => !contexto.Request.Path.StartsWithSegments("/api"), spa =>
+        spa.UseStaticFiles(new StaticFileOptions { FileProvider = arquivosFrontend }));
 }
-app.UseCors("FrontendPsique");
+if (!implantacao.EhLocal)
+    app.UseCors("FrontendPsique");
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
-if (!string.IsNullOrWhiteSpace(implantacao.PastaFrontend))
+if (arquivosFrontend is not null)
 {
-    // Rotas da SPA caem no index.html; caminhos da API nunca.
-    app.MapFallbackToFile("{*caminho:regex(^(?!api/).*$)}", "index.html", new StaticFileOptions
-    {
-        FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.GetFullPath(implantacao.PastaFrontend))
-    });
+    app.MapFallback("/api/{**caminho}", () => Results.NotFound());
+    app.MapFallbackToFile("index.html", new StaticFileOptions { FileProvider = arquivosFrontend });
 }
 
 // Cifra de coluna: configurada antes de qualquer acesso ao banco; depois, protege o que ainda estiver em texto aberto.
@@ -395,11 +403,19 @@ using (var escopo = app.Services.CreateScope())
             registro,
             escopo.ServiceProvider.GetRequiredService<IProtecaoDadosService>());
     }
-    catch (Exception erro)
+    catch (Exception erro) when (!implantacao.EhLocal)
     {
         // Banco ainda sem as migrações aplicadas: a API sobe e a migração roda na próxima subida.
         registro.LogError(erro, "Não foi possível cifrar os dados antigos nesta subida.");
     }
+}
+
+if (implantacao.EhLocal)
+{
+    app.Lifetime.ApplicationStarted.Register(() =>
+    {
+        Console.WriteLine($"PSIQUE_LOCAL_URL={app.Urls.Single()}");
+    });
 }
 
 app.Run();

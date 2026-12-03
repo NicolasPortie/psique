@@ -13,6 +13,7 @@ public class Usuario : EntidadeDaConta
     /// <summary>HMAC do e-mail normalizado: localiza o usuário sem decifrar. Preenchido pelo AppDbContext.</summary>
     public string? EmailHash { get; set; }
     public string SenhaHash { get; set; } = string.Empty;
+    public string? CodigoRecuperacaoHash { get; set; }
     public int VersaoAutenticacao { get; set; }
     [Cifrado]
     public string? Telefone { get; set; }

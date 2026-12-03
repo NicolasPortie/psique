@@ -4,6 +4,11 @@ namespace Psique.Api.Services.Autenticacao;
 
 public interface IAutenticacaoService
 {
+    Task<ImplantacaoResponse> ObterImplantacaoAsync(CancellationToken cancellationToken);
+    Task<ResultadoPrimeiroAcesso> ConfigurarPrimeiroAcessoAsync(
+        PrimeiroAcessoRequest request, CancellationToken cancellationToken);
+    Task<string> RecuperarAcessoLocalAsync(
+        RecuperarAcessoLocalRequest request, string? ip, CancellationToken cancellationToken);
     Task<ResultadoAutenticacao> CriarContaAsync(
         CriarContaRequest request,
         string? ip,

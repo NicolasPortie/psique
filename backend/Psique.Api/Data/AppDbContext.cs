@@ -262,6 +262,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
             entity.Property(usuario => usuario.NomeCompleto).HasMaxLength(180).IsRequired();
             entity.Property(usuario => usuario.Email).HasMaxLength(180).IsRequired();
+            entity.Property(usuario => usuario.CodigoRecuperacaoHash).HasMaxLength(128);
             entity.Property(usuario => usuario.SenhaHash).HasMaxLength(500).IsRequired();
             entity.Property(usuario => usuario.Telefone).HasMaxLength(30);
             entity.Property(usuario => usuario.VersaoTermosAceitos).HasMaxLength(40);

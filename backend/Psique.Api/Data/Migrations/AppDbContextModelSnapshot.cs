@@ -2232,6 +2232,10 @@ namespace Psique.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("AtualizadoEm")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("CodigoRecuperacaoHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
                     b.Property<Guid>("ContaPsicologoId")
                         .HasColumnType("uniqueidentifier");
 

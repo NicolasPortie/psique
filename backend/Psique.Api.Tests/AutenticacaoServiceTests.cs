@@ -360,13 +360,97 @@ public sealed class AutenticacaoServiceTests
             hasher.VerifyHashedPassword(usuario, usuario.SenhaHash, "senha-antiga"));
     }
 
+    [Fact]
+    public async Task AcessoLocal_ExigeToken_ERotacionaCodigoEInvalidaRefresh()
+    {
+        await using var db = CriarContexto();
+        var estado = new EstadoAutenticacaoMemoria();
+        var hasher = new PasswordHasher<Usuario>();
+        var token = new string('a', 64);
+        var service = CriarService(db, estado, new ProtecaoDadosFake(), hasher,
+            implantacao: new() { Modo = "Local", TokenInstalacao = token });
+
+        Assert.True((await service.ObterImplantacaoAsync(default)).PrimeiroAcesso);
+        var pedido = new PrimeiroAcessoRequest
+        {
+            Email = "local@psique.test", Senha = "senha-inicial", AceitouTermos = true, TokenInstalacao = token
+        };
+        var negado = await Assert.ThrowsAsync<RegraNegocioException>(() => service.ConfigurarPrimeiroAcessoAsync(
+            new() { Email = pedido.Email, Senha = pedido.Senha, TokenInstalacao = new string('b', 64) }, default));
+        Assert.Equal(404, negado.StatusCode);
+        var acesso = await service.ConfigurarPrimeiroAcessoAsync(pedido, default);
+        Assert.False((await service.ObterImplantacaoAsync(default)).PrimeiroAcesso);
+        var repetido = await Assert.ThrowsAsync<RegraNegocioException>(() => service.ConfigurarPrimeiroAcessoAsync(pedido, default));
+        Assert.Equal(409, repetido.StatusCode);
+
+        var recuperacao = new RecuperarAcessoLocalRequest
+        {
+            Email = pedido.Email, CodigoRecuperacao = acesso.CodigoRecuperacao, NovaSenha = "nova-senha-local"
+        };
+        var novoCodigo = await service.RecuperarAcessoLocalAsync(recuperacao, "127.0.0.1", default);
+        Assert.NotEqual(acesso.CodigoRecuperacao, novoCodigo);
+        await Assert.ThrowsAsync<RegraNegocioException>(() => service.RecuperarAcessoLocalAsync(recuperacao, "127.0.0.1", default));
+        await Assert.ThrowsAsync<RegraNegocioException>(() => service.RenovarTokenAsync(acesso.Autenticacao.RefreshToken, default));
+        var usuario = await db.Usuarios.SingleAsync();
+        Assert.Equal(PasswordVerificationResult.Success,
+            hasher.VerifyHashedPassword(usuario, usuario.SenhaHash, recuperacao.NovaSenha));
+    }
+
+    [SqlServerFact]
+    public async Task AcessoLocal_PedidosConcorrentesCriamContaERotacionamCodigoUmaVez()
+    {
+        await using var banco = new BancoIntegridadeRelacional();
+        await banco.InitializeAsync();
+        await using var dbA = banco.CriarContexto();
+        await using var dbB = banco.CriarContexto();
+        var token = new string('a', 64);
+        var modo = new ImplantacaoConfiguracao { Modo = "Local", TokenInstalacao = token };
+        var estado = new EstadoAutenticacaoMemoria();
+        var servicos = new[] { dbA, dbB }.Select(db =>
+            CriarService(db, estado, new ProtecaoDadosFake(), new PasswordHasher<Usuario>(), implantacao: modo)).ToArray();
+
+        async Task<ResultadoPrimeiroAcesso?> ConfigurarAsync(AutenticacaoService service)
+        {
+            try
+            {
+                return await service.ConfigurarPrimeiroAcessoAsync(new()
+                {
+                    Email = "concorrente@psique.test", Senha = "senha-inicial", AceitouTermos = true, TokenInstalacao = token
+                }, default);
+            }
+            catch (RegraNegocioException erro) when (erro.StatusCode == 409) { return null; }
+        }
+
+        var criacoes = await Task.WhenAll(servicos.Select(ConfigurarAsync));
+        var acesso = Assert.Single(criacoes.OfType<ResultadoPrimeiroAcesso>());
+        Assert.Equal(1, await dbA.Usuarios.CountAsync());
+        dbA.ChangeTracker.Clear();
+        dbB.ChangeTracker.Clear();
+
+        async Task<string?> RecuperarAsync(AutenticacaoService service)
+        {
+            try
+            {
+                return await service.RecuperarAcessoLocalAsync(new()
+                {
+                    Email = "concorrente@psique.test", CodigoRecuperacao = acesso.CodigoRecuperacao, NovaSenha = "senha-alterada"
+                }, "127.0.0.1", default);
+            }
+            catch (RegraNegocioException erro) when (erro.Message == "E-mail ou código de recuperação inválidos.") { return null; }
+        }
+
+        var recuperacoes = await Task.WhenAll(servicos.Select(RecuperarAsync));
+        Assert.Single(recuperacoes.OfType<string>());
+    }
+
     private static AutenticacaoService CriarService(
         AppDbContext contexto,
-        EstadoAutenticacaoFake estado,
+        IEstadoAutenticacao estado,
         IProtecaoDadosService protecao,
         IPasswordHasher<Usuario> passwordHasher,
         IEmailTransacionalService? email = null,
-        IConfirmacaoEmailCadastroService? confirmacao = null) =>
+        IConfirmacaoEmailCadastroService? confirmacao = null,
+        ImplantacaoConfiguracao? implantacao = null) =>
         new(
             contexto,
             passwordHasher,
@@ -387,7 +471,8 @@ public sealed class AutenticacaoServiceTests
                 DuracaoTokenRecuperacaoMinutos = 30,
                 VersaoTermosUso = "1.0"
             }),
-            confirmacao ?? new ConfirmacaoEmailCadastroService(new EstadoConfirmacaoEmailMemoria(), estado, protecao, email ?? new EmailTransacionalFake()));
+            confirmacao ?? new ConfirmacaoEmailCadastroService(new EstadoConfirmacaoEmailMemoria(), estado, protecao, email ?? new EmailTransacionalFake()),
+            Options.Create(implantacao ?? new ImplantacaoConfiguracao()));
 
     private static async Task<Usuario> AdicionarUsuarioAsync(
         AppDbContext contexto,
