@@ -24,3 +24,10 @@ Revisar `Program.cs`, `AutenticacaoController`, `IAutenticacaoService`, `Autenti
 ## Validação
 
 Build da solução, testes de autenticação e integridade relacional, regressões de concorrência e migração em banco criado antes da mudança. Verificar o script idempotente e a ausência de mudanças pendentes no modelo EF.
+
+## Comments
+
+- Implementação em `9f482ac`. O modo Local ganhou consulta de implantação, primeiro acesso e recuperação separados do fluxo por e-mail. A migração adiciona uma coluna opcional. O Kestrel escolhe uma porta em `127.0.0.1` e a API confere origem e host.
+- `dotnet build backend/Psique.slnx --nologo` passou sem avisos. `dotnet test backend/Psique.Api.Tests/Psique.Api.Tests.csproj --no-build --nologo` passou com 260 testes aprovados e 34 pulados. O teste em memória confirmou token incorreto, conflito no segundo cadastro, rotação do código e invalidação do refresh anterior.
+- `dotnet ef migrations script --idempotent` gerou SQL e `dotnet ef migrations has-pending-model-changes` confirmou que o snapshot acompanha o modelo.
+- A corrida em SQL Server e a migração aplicada a um banco preexistente continuam pendentes. O download da imagem MCR retornou 403 em `centralus.data.mcr.microsoft.com`. DPAPI, LocalDB e requisições reais ao processo Local dependem do ensaio Windows.
