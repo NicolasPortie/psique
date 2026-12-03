@@ -1,5 +1,9 @@
 # Documentação da Psique
 
+Para continuar a implementação dos modos Local e Hospedado, consulte o
+[plano de implementação](../.scratch/implantacao-desktop/spec.md) e o
+[ADR 0006](adr/0006-app-desktop-e-modos-de-implantacao.md).
+
 Esta pasta organiza a documentação do projeto por responsabilidade.
 
 ## Estrutura
