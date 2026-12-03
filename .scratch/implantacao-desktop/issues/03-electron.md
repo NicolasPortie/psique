@@ -22,3 +22,9 @@ Usar `desktop/` com TypeScript. Manter autorização e regras de negócio na API
 ## Validação
 
 Gerar instalador em runner Windows. Exercitar abertura, encerramento, segunda instância, primeira configuração, reinício e reinstalação em ambiente Windows com LocalDB. Verificar acesso bloqueado de outro computador e comportamento quando falta LocalDB.
+
+## Comments
+
+- Implementação em `fea95d1`. A casca usa trava de instância, inicia e supervisiona um processo da API em loopback, expõe apenas o token pelo preload da tela de primeiro acesso e mantém os segredos em DPAPI.
+- `npm --prefix desktop run build`, `npm --prefix desktop run publish:api` e a checagem do script do runner passaram. O Electron Builder montou `win-unpacked` com executável da API, SPA e ASAR. Um processo de teste Linux confirmou a espera por saúde, encerramento do filho e mensagem quando o executável falta.
+- A primeira tentativa de compilar o NSIS no Linux parou por falta de Wine. O workflow `desktop-windows` empacota e exercita instalação, segunda instância, loopback, recuperação, revogação e reinstalação em Windows com LocalDB. Ele não foi executado nesta instância. A abertura sem LocalDB e o acesso por outro computador também precisam do ensaio Windows.
