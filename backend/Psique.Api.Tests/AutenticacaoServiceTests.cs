@@ -10,6 +10,8 @@ using Psique.Api.Shared.Excecoes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Options;
 
 namespace Psique.Api.Tests;
@@ -441,6 +443,29 @@ public sealed class AutenticacaoServiceTests
 
         var recuperacoes = await Task.WhenAll(servicos.Select(RecuperarAsync));
         Assert.Single(recuperacoes.OfType<string>());
+    }
+
+    [SqlServerFact]
+    public async Task MigracaoCodigoRecuperacao_PreservaUsuarioDeEsquemaAnterior()
+    {
+        await using var banco = new BancoIntegridadeRelacional();
+        await banco.InitializeAsync();
+        await using var db = banco.CriarContexto();
+        var hasher = new PasswordHasher<Usuario>();
+        var usuario = await AdicionarUsuarioAsync(db, hasher, "senha-preexistente");
+        var id = usuario.Id;
+        db.ChangeTracker.Clear();
+
+        // O esquema imediatamente anterior tem os mesmos dados, sem a nova coluna opcional.
+        var migrador = db.Database.GetService<IMigrator>();
+        await migrador.MigrateAsync("20261103004824_PendenciaReservadaIndependente");
+        await migrador.MigrateAsync();
+
+        var restaurado = await db.Usuarios.SingleAsync(u => u.Id == id);
+        Assert.Null(restaurado.CodigoRecuperacaoHash);
+        Assert.Equal(usuario.Email, restaurado.Email);
+        Assert.Equal(PasswordVerificationResult.Success,
+            hasher.VerifyHashedPassword(restaurado, restaurado.SenhaHash, "senha-preexistente"));
     }
 
     private static AutenticacaoService CriarService(

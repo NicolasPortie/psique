@@ -159,6 +159,11 @@ localhost e volumes preservam SQL Server e Redis. A persistência do Redis inclu
 o chaveiro de proteção dos dados; perder esse chaveiro compromete a leitura do
 conteúdo criptografado. Este Compose é para uso local em HTTP; para produção, veja abaixo.
 
+## Aplicativo Windows
+
+O modo Local usa Electron e SQL Server Express LocalDB. Consulte o
+[guia de instalação e empacotamento para Windows](docs/05-operacao/IMPLANTACAO_DESKTOP.md).
+
 ## Produção
 
 O [guia de implantação](docs/05-operacao/IMPLANTACAO.md) sobe o sistema num servidor Linux com

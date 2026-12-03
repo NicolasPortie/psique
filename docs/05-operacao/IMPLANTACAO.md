@@ -117,3 +117,15 @@ As migrações rodam antes da API. Antes de atualizar, confira que o último bac
   saúde, que a LGPD trata como sensíveis.
 - Defina o canal de contato e o encarregado de dados, e coloque os dois na política de privacidade.
 - Ao mudar os termos, aumente `Seguranca:VersaoTermosUso` e a versão em `frontend/src/app/features/legal/documento-legal.tsx`.
+
+## Evidências desta revisão
+
+A validação do Compose e a geração do PFX passaram em Linux. Um ensaio do
+instalador com subida e HTTPS simulados confirmou a repetição após falha sem
+alterar o par .env/PFX. Redis e o envio SMTP com STARTTLS foram exercitados
+separadamente em contêineres descartáveis.
+
+A pilha completa ainda precisa ser ensaiada em uma VPS descartável. Confirme
+a emissão do certificado pelo Caddy, o cadastro com e-mail real de teste,
+o primeiro backup com chaveiro e a restauração em um segundo ambiente.
+Registre os resultados no [ticket de validação](../../.scratch/implantacao-desktop/issues/05-validacao.md).

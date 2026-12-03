@@ -16,6 +16,7 @@ export default defineConfig({
   use: {
     timezoneId: 'America/Sao_Paulo',
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:4200',
+    launchOptions: { executablePath: process.env.PSIQUE_CHROMIUM_EXECUTABLE },
 
 
     trace: 'on-first-retry',
