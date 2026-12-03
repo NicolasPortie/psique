@@ -122,8 +122,10 @@ As migrações rodam antes da API. Antes de atualizar, confira que o último bac
 
 A validação do Compose e a geração do PFX passaram em Linux. Um ensaio do
 instalador com subida e HTTPS simulados confirmou a repetição após falha sem
-alterar o par .env/PFX. Redis e o envio SMTP com STARTTLS foram exercitados
-separadamente em contêineres descartáveis.
+alterar o par .env/PFX. Em Development com Redis e Mailpit descartáveis, a API
+entregou por STARTTLS e confirmou o código de cadastro. Um proxy Caddy local
+serviu o front e a API em HTTPS com uma CA de teste. A saúde respondeu 503 sem
+SQL Server.
 
 A pilha completa ainda precisa ser ensaiada em uma VPS descartável. Confirme
 a emissão do certificado pelo Caddy, o cadastro com e-mail real de teste,
