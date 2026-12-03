@@ -17,6 +17,10 @@
     "electron-builder": "26.18.0",
     "typescript": "5.9.3"
   },
+  "overrides": {
+    "tar": "8.1.0",
+    "minimatch@>=7": "11.0.10"
+  },
   "build": {
     "appId": "br.com.psique.desktop",
     "directories": { "output": "release" },
