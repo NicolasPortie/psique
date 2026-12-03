@@ -82,6 +82,11 @@ builder.Services.Configure<RedisConfiguracao>(
     builder.Configuration.GetSection(RedisConfiguracao.Secao));
 builder.Services.Configure<EmailConfiguracao>(
     builder.Configuration.GetSection(EmailConfiguracao.Secao));
+builder.Services.Configure<ImplantacaoConfiguracao>(
+    builder.Configuration.GetSection(ImplantacaoConfiguracao.Secao));
+var implantacao = builder.Configuration.GetSection(ImplantacaoConfiguracao.Secao).Get<ImplantacaoConfiguracao>() ?? new();
+if (implantacao.EhLocal && builder.Environment.IsDevelopment())
+    throw new InvalidOperationException("O modo Local não roda como Development: os atalhos de desenvolvimento não valem no app do consultório.");
 
 var dataProtection = builder.Services
     .AddDataProtection()
@@ -90,7 +95,17 @@ var dataProtection = builder.Services
 // As chaves da Data Protection decifram todo dado sensível do banco. Em produção elas próprias ficam cifradas
 // por um certificado (PFX) guardado fora do Redis e do banco; sem ele, quem lê o Redis lê as chaves.
 var certificadoChaves = builder.Configuration["Seguranca:CertificadoChavesArquivo"];
-if (!string.IsNullOrWhiteSpace(certificadoChaves))
+if (implantacao.EhLocal)
+{
+    // App desktop: chaves na pasta de dados do usuário, cifradas pela DPAPI do Windows (presas à conta do Windows).
+    if (string.IsNullOrWhiteSpace(implantacao.PastaDados))
+        throw new InvalidOperationException("Implantacao:PastaDados é obrigatória no modo Local.");
+    if (!OperatingSystem.IsWindows())
+        throw new InvalidOperationException("O modo Local depende da DPAPI do Windows para proteger as chaves.");
+    var diretorioChavesLocal = Directory.CreateDirectory(Path.Combine(implantacao.PastaDados, "chaves-protecao"));
+    dataProtection.PersistKeysToFileSystem(diretorioChavesLocal).ProtectKeysWithDpapi();
+}
+else if (!string.IsNullOrWhiteSpace(certificadoChaves))
 {
     dataProtection.ProtectKeysWithCertificate(
         System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadPkcs12FromFile(
@@ -118,6 +133,13 @@ if (!string.IsNullOrWhiteSpace(conexaoRedis))
     dataProtection.PersistKeysToStackExchangeRedis(
         redis,
         "Psique:protecao-dados:chaves");
+}
+else if (implantacao.EhLocal)
+{
+    // Processo único ao lado do Electron: memória cumpre o papel do Redis (ADR 0006).
+    builder.Services.AddDistributedMemoryCache();
+    builder.Services.AddSingleton<IEstadoAutenticacao, EstadoAutenticacaoMemoria>();
+    builder.Services.AddSingleton<IEstadoConfirmacaoEmail, EstadoConfirmacaoEmailMemoria>();
 }
 else if (builder.Environment.IsDevelopment())
 {
@@ -323,21 +345,46 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-if (!app.Environment.IsDevelopment())
+// No modo Local a API só ouve em loopback, sem TLS: não há o que redirecionar.
+if (!app.Environment.IsDevelopment() && !implantacao.EhLocal)
 {
     app.UseHsts();
     app.UseHttpsRedirection();
+}
+if (implantacao.EhLocal)
+{
+    app.UseMiddleware<SomenteLoopbackMiddleware>();
+}
+if (!string.IsNullOrWhiteSpace(implantacao.PastaFrontend))
+{
+    var arquivosFrontend = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.GetFullPath(implantacao.PastaFrontend));
+    app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = arquivosFrontend });
+    app.UseStaticFiles(new StaticFileOptions { FileProvider = arquivosFrontend });
 }
 app.UseCors("FrontendPsique");
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+if (!string.IsNullOrWhiteSpace(implantacao.PastaFrontend))
+{
+    // Rotas da SPA caem no index.html; caminhos da API nunca.
+    app.MapFallbackToFile("{*caminho:regex(^(?!api/).*$)}", "index.html", new StaticFileOptions
+    {
+        FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.GetFullPath(implantacao.PastaFrontend))
+    });
+}
 
 // Cifra de coluna: configurada antes de qualquer acesso ao banco; depois, protege o que ainda estiver em texto aberto.
 Psique.Api.Data.Cifra.CifraDeColuna.Configurar(
     app.Services.GetRequiredService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(),
     Convert.FromBase64String(app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<SegurancaConfiguracao>>().Value.ChaveHashDados));
+if (implantacao.EhLocal)
+{
+    // App desktop: não há contêiner de migrações; o banco é atualizado antes de qualquer acesso.
+    using var escopoMigracao = app.Services.CreateScope();
+    await escopoMigracao.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+}
 using (var escopo = app.Services.CreateScope())
 {
     var registro = escopo.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("CifraDeColuna");

@@ -1,3 +1,4 @@
+using Psique.Api.Shared;
 using Psique.Api.DTOs.Autenticacao;
 using Psique.Api.Services.Autenticacao;
 using Psique.Api.Shared.Excecoes;
@@ -13,11 +14,13 @@ namespace Psique.Api.Controllers;
 public sealed class AutenticacaoController(
     IAutenticacaoService autenticacaoService,
     IWebHostEnvironment ambiente,
+    IConfiguration configuracao,
     IConfirmacaoEmailCadastroService confirmacaoEmail)
     : ControllerAutenticadoBase
 {
     [EnableRateLimiting("sem-sessao")]
     [HttpPost("cadastro/codigo")]
+    [ModoImplantacao(Configuracoes.ImplantacaoConfiguracao.ModoHospedado)]
     public async Task<IActionResult> SolicitarCodigo([FromBody] SolicitarCodigoCadastroRequest request, CancellationToken cancellationToken)
     {
         var resposta = await confirmacaoEmail.SolicitarAsync(request, HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken);
@@ -26,6 +29,7 @@ public sealed class AutenticacaoController(
 
     [EnableRateLimiting("sem-sessao")]
     [HttpPost("cadastro/confirmar-email")]
+    [ModoImplantacao(Configuracoes.ImplantacaoConfiguracao.ModoHospedado)]
     public async Task<IActionResult> ConfirmarEmail([FromBody] ConfirmarEmailCadastroRequest request, CancellationToken cancellationToken)
     {
         var resposta = await confirmacaoEmail.ConfirmarAsync(request, cancellationToken);
@@ -37,6 +41,7 @@ public sealed class AutenticacaoController(
     // por IP puniria vários usuários atrás do mesmo endereço (um consultório, por exemplo).
     [EnableRateLimiting("sem-sessao")]
     [HttpPost("cadastro")]
+    [ModoImplantacao(Configuracoes.ImplantacaoConfiguracao.ModoHospedado)]
     [ProducesResponseType<RespostaApi<AutenticacaoResponse>>(StatusCodes.Status201Created)]
     public async Task<IActionResult> CriarConta(
         [FromBody] CriarContaRequest request,
@@ -183,7 +188,8 @@ public sealed class AutenticacaoController(
             new CookieOptions
             {
                 HttpOnly = true,
-                Secure = !ambiente.IsDevelopment() || Request.IsHttps,
+                // Development e app desktop (só loopback) podem rodar sem TLS; servidor hospedado exige cookie Secure.
+                Secure = Request.IsHttps || !Configuracoes.ImplantacaoConfiguracao.PermiteEstadoEmMemoria(configuracao, ambiente),
                 SameSite = SameSiteMode.Lax,
                 Expires = resultado.RefreshTokenExpiraEm,
                 Path = "/",

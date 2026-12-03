@@ -23,8 +23,9 @@ public class SaudeController(
         bool redisOk;
         if (string.IsNullOrWhiteSpace(conexaoRedis))
         {
-            modoRedis = ambiente.IsDevelopment() ? "memoria-desenvolvimento" : "nao-configurado";
-            redisOk = ambiente.IsDevelopment();
+            var local = Configuracoes.ImplantacaoConfiguracao.EhModoLocal(configuracao);
+            modoRedis = local ? "memoria-local" : ambiente.IsDevelopment() ? "memoria-desenvolvimento" : "nao-configurado";
+            redisOk = Configuracoes.ImplantacaoConfiguracao.PermiteEstadoEmMemoria(configuracao, ambiente);
         }
         else
         {

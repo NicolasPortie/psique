@@ -24,7 +24,8 @@ public sealed class AutenticacaoService(
     IEmailTransacionalService emailTransacional,
     IOptions<JwtConfiguracao> jwtConfiguracao,
     IOptions<SegurancaConfiguracao> segurancaConfiguracao,
-    IConfirmacaoEmailCadastroService confirmacaoEmail)
+    IConfirmacaoEmailCadastroService confirmacaoEmail,
+    IOptions<ImplantacaoConfiguracao>? implantacaoConfiguracao = null)
     : IAutenticacaoService
 {
     private readonly JwtConfiguracao _jwtConfiguracao = jwtConfiguracao.Value;
@@ -65,6 +66,109 @@ public sealed class AutenticacaoService(
             throw new RegraNegocioException("Já existe uma conta associada a este e-mail.");
         }
 
+        var usuario = await GravarNovaContaAsync(email, request.Senha, null, "Conta profissional criada.", cancellationToken);
+
+        await estadoAutenticacao.RegistrarTentativaLoginAsync(
+            identificadorCadastro,
+            TimeSpan.FromHours(1),
+            cancellationToken);
+
+        return await GerarAutenticacaoAsync(usuario, cancellationToken);
+    }
+
+    public async Task<ResultadoPrimeiroAcesso> ConfigurarPrimeiroAcessoAsync(
+        PrimeiroAcessoRequest request,
+        CancellationToken cancellationToken)
+    {
+        var implantacao = implantacaoConfiguracao?.Value ?? new ImplantacaoConfiguracao();
+        var tokenEsperado = Encoding.UTF8.GetBytes(implantacao.TokenInstalacao);
+        // Fora do app desktop, ou sem o token que só o Electron conhece, o primeiro acesso não existe.
+        if (!implantacao.EhLocal ||
+            tokenEsperado.Length < 32 ||
+            !CryptographicOperations.FixedTimeEquals(tokenEsperado, Encoding.UTF8.GetBytes(request.TokenInstalacao)))
+        {
+            throw new RegraNegocioException("Recurso não encontrado.", StatusCodes.Status404NotFound);
+        }
+
+        await using var trava = await Shared.Concorrencia.TravaOperacao.AdquirirAsync(dbContext, "primeiro-acesso", cancellationToken);
+        if (await dbContext.Usuarios.AnyAsync(cancellationToken))
+        {
+            throw new RegraNegocioException("Este computador já tem um consultório configurado. Entre com seu e-mail e senha.", StatusCodes.Status409Conflict);
+        }
+
+        var codigoRecuperacao = GerarCodigoRecuperacao();
+        var usuario = await GravarNovaContaAsync(
+            NormalizarEmail(request.Email),
+            request.Senha,
+            protecaoDados.HashToken(NormalizarCodigoRecuperacao(codigoRecuperacao)),
+            "Consultório configurado no primeiro acesso do app desktop.",
+            cancellationToken);
+
+        return new ResultadoPrimeiroAcesso(await GerarAutenticacaoAsync(usuario, cancellationToken), codigoRecuperacao);
+    }
+
+    public async Task<string> RecuperarAcessoLocalAsync(
+        RecuperarAcessoLocalRequest request,
+        string? ip,
+        CancellationToken cancellationToken)
+    {
+        var implantacao = implantacaoConfiguracao?.Value ?? new ImplantacaoConfiguracao();
+        if (!implantacao.EhLocal)
+        {
+            throw new RegraNegocioException("Recurso não encontrado.", StatusCodes.Status404NotFound);
+        }
+
+        var email = NormalizarEmail(request.Email);
+        string[] identificadores =
+        [
+            CriarIdentificador("recuperacao-local-email", email),
+            CriarIdentificador("recuperacao-local-ip", ip ?? "sem-ip")
+        ];
+        var tentativas = await Task.WhenAll(identificadores.Select(identificador =>
+            estadoAutenticacao.ObterTentativasLoginAsync(identificador, cancellationToken)));
+        if (tentativas.Any(valor => valor >= _seguranca.MaximoTentativasLogin))
+        {
+            throw new RegraNegocioException("Muitas tentativas. Aguarde alguns minutos.", StatusCodes.Status429TooManyRequests);
+        }
+
+        var usuario = await dbContext.Usuarios
+            .Include(item => item.ContaPsicologo)
+            .SingleOrDefaultAsync(item => item.EmailHash == CifraDeColuna.HashEmail(email), cancellationToken);
+        var hashInformado = Encoding.UTF8.GetBytes(protecaoDados.HashToken(NormalizarCodigoRecuperacao(request.CodigoRecuperacao)));
+        var hashGuardado = Encoding.UTF8.GetBytes(usuario?.CodigoRecuperacaoHash ?? new string('0', hashInformado.Length));
+        if (usuario?.CodigoRecuperacaoHash is null ||
+            !CryptographicOperations.FixedTimeEquals(hashInformado, hashGuardado) ||
+            usuario.Status != StatusUsuario.Ativo ||
+            usuario.ContaPsicologo.Status != StatusContaPsicologo.Ativa)
+        {
+            await RegistrarFalhaLoginAsync(identificadores, cancellationToken);
+            throw new RegraNegocioException("E-mail ou código de recuperação inválidos.");
+        }
+
+        // O código é de uso único: a senha muda, as sessões abertas caem e um novo código é entregue.
+        var novoCodigo = GerarCodigoRecuperacao();
+        usuario.SenhaHash = passwordHasher.HashPassword(usuario, request.NovaSenha);
+        usuario.CodigoRecuperacaoHash = protecaoDados.HashToken(NormalizarCodigoRecuperacao(novoCodigo));
+        usuario.VersaoAutenticacao++;
+        usuario.AtualizadoEm = DateTimeOffset.UtcNow;
+        await estadoAutenticacao.RevogarRefreshTokensUsuarioAsync(usuario.Id, cancellationToken);
+        await Task.WhenAll(identificadores.Select(identificador =>
+            estadoAutenticacao.LimparTentativasLoginAsync(identificador, cancellationToken)));
+        dbContext.LogsAuditoria.Add(CriarLog(
+            usuario,
+            "RecuperacaoAcessoLocal",
+            "Senha redefinida com o código de recuperação; sessões anteriores revogadas e novo código emitido."));
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return novoCodigo;
+    }
+
+    private async Task<Usuario> GravarNovaContaAsync(
+        string email,
+        string senha,
+        string? codigoRecuperacaoHash,
+        string descricaoAuditoria,
+        CancellationToken cancellationToken)
+    {
         var contaId = Guid.NewGuid();
         var usuarioId = Guid.NewGuid();
         var conta = new ContaPsicologo
@@ -81,9 +185,10 @@ public sealed class AutenticacaoService(
             Perfil = PerfilUsuario.Psicologo,
             Status = StatusUsuario.Ativo,
             TermosAceitosEm = DateTimeOffset.UtcNow,
-            VersaoTermosAceitos = _seguranca.VersaoTermosUso
+            VersaoTermosAceitos = _seguranca.VersaoTermosUso,
+            CodigoRecuperacaoHash = codigoRecuperacaoHash
         };
-        usuario.SenhaHash = passwordHasher.HashPassword(usuario, request.Senha);
+        usuario.SenhaHash = passwordHasher.HashPassword(usuario, senha);
 
         var configuracaoAtendimento = new ConfiguracaoAtendimento
         {
@@ -106,7 +211,7 @@ public sealed class AutenticacaoService(
             TipoAcao = "CriacaoConta",
             Entidade = nameof(ContaPsicologo),
             EntidadeId = contaId,
-            Descricao = "Conta profissional criada."
+            Descricao = descricaoAuditoria
         };
 
         await using var transacao = dbContext.Database.IsRelational()
@@ -123,13 +228,19 @@ public sealed class AutenticacaoService(
             await transacao.CommitAsync(cancellationToken);
         }
 
-        await estadoAutenticacao.RegistrarTentativaLoginAsync(
-            identificadorCadastro,
-            TimeSpan.FromHours(1),
-            cancellationToken);
-
-        return await GerarAutenticacaoAsync(usuario, cancellationToken);
+        return usuario;
     }
+
+    /// <summary>20 caracteres sem ambiguidade (sem 0/O, 1/I/L), em grupos de 4: cerca de 100 bits.</summary>
+    private static string GerarCodigoRecuperacao()
+    {
+        const string alfabeto = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+        var caracteres = Enumerable.Range(0, 20).Select(_ => alfabeto[RandomNumberGenerator.GetInt32(alfabeto.Length)]).ToArray();
+        return string.Join('-', caracteres.Chunk(4).Select(grupo => new string(grupo)));
+    }
+
+    private static string NormalizarCodigoRecuperacao(string codigo) =>
+        new(codigo.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
 
     public async Task<ResultadoAutenticacao> LoginAsync(
         LoginRequest request,

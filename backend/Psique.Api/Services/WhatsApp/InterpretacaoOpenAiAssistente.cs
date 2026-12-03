@@ -34,7 +34,7 @@ public sealed class CotaInterpretacaoAssistente(IConfiguration configuracao, IHo
             }
             catch (RedisException) { return false; }
         }
-        if (!ambiente.IsDevelopment() || !string.IsNullOrWhiteSpace(configuracao.GetConnectionString("Redis"))) return false;
+        if (!Configuracoes.ImplantacaoConfiguracao.PermiteEstadoEmMemoria(configuracao, ambiente) || !string.IsNullOrWhiteSpace(configuracao.GetConnectionString("Redis"))) return false;
         return ReservarMemoria(contaId, hoje, limite);
     }
     // O lock cobre teste+incremento para não autorizar chamadas acima do limite sob concorrência.

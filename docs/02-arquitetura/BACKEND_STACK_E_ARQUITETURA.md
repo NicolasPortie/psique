@@ -719,6 +719,8 @@ Em ambiente `Development`, enquanto o produto ainda esta em construcao local, a 
 
 Em ambientes fora de `Development`, ausencia de Redis configurado deve impedir a inicializacao da API.
 
+Excecao: no modo Local do app desktop (`Implantacao:Modo=Local`), a API roda como processo unico ao lado do Electron e usa memoria para esse estado, com as chaves da Data Protection em disco protegidas pela DPAPI do Windows. Ver `docs/adr/0006-app-desktop-e-modos-de-implantacao.md`.
+
 ## Regra de Negocio no Back-end
 
 Toda regra de negocio, seguranca, autorizacao e validacao de dominio deve ser executada no back-end.
