@@ -15,11 +15,13 @@ registrar() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
 mkdir -p "$PASTA/banco" "$PASTA/chaves"
 # O SQL Server grava o .bak como o usuário mssql (uid 10001).
 chown 10001:0 "$PASTA/banco"
-chmod 700 "$PASTA/chaves"
+# A travessia da raiz permite que o usuário do SQL chegue à pasta do banco, que é privada.
+chmod 711 "$PASTA"
+chmod 700 "$PASTA/banco" "$PASTA/chaves"
 
 fazer_backup() {
   local carimbo arquivo destino_chaves
-  carimbo=$(date +%Y%m%d-%H%M)
+  carimbo=$(date +%Y%m%d-%H%M%S-%N)
   arquivo="/var/opt/mssql/backup/banco/$BANCO-$carimbo.bak"
 
   # Sem backups de log, o modelo FULL faria o log crescer sem limite; o ponto de recuperação é o último backup.

@@ -16,6 +16,8 @@ edicao=${edicao:-Express}
 read -rp "Servidor SMTP: " smtp
 read -rp "Porta SMTP [587]: " porta
 porta=${porta:-587}
+usar_ssl=false
+if [[ $porta == 465 ]]; then usar_ssl=true; fi
 read -rp "Usuário SMTP: " smtp_usuario
 read -rsp "Senha SMTP: " smtp_senha; echo
 read -rp "E-mail remetente: " remetente
@@ -24,19 +26,35 @@ aleatorio() { openssl rand -hex "$1"; }
 senha_certificado=$(aleatorio 24)
 
 umask 077
+temporario=$(mktemp -d .env.gerando.XXXXXX)
+publicou_certificado=false
+limpar() {
+  if $publicou_certificado && [[ ! -e .env ]]; then
+    rm -f segredos/chaves-protecao.pfx
+  fi
+  rm -rf "$temporario"
+}
+trap limpar EXIT
+trap 'exit 1' HUP INT TERM
 mkdir -p segredos backups
 openssl req -x509 -newkey rsa:3072 -sha256 -days 3650 -nodes -subj "/CN=Psique chaves de dados" \
-  -keyout segredos/chave.pem -out segredos/certificado.pem
-openssl pkcs12 -export -inkey segredos/chave.pem -in segredos/certificado.pem \
-  -out segredos/chaves-protecao.pfx -passout "pass:$senha_certificado"
-rm -f segredos/chave.pem segredos/certificado.pem
-# A API roda sem root dentro do contêiner: o arquivo precisa ser legível, a pasta continua fechada.
-chmod 644 segredos/chaves-protecao.pfx
+  -keyout "$temporario/chave.pem" -out "$temporario/certificado.pem" 2>/dev/null
+PSIQUE_SENHA_PFX=$senha_certificado openssl pkcs12 -export \
+  -inkey "$temporario/chave.pem" -in "$temporario/certificado.pem" \
+  -out "$temporario/chaves-protecao.pfx" -passout env:PSIQUE_SENHA_PFX
+chmod 644 "$temporario/chaves-protecao.pfx"
 
-cat > .env <<EOF
-DOMINIO=$dominio
-EMAIL_ACME=$email_acme
-SQL_EDICAO=$edicao
+# Aspas simples preservam $, # e espaços digitados nas configurações SMTP.
+literal_env() {
+  local valor=$1
+  valor=${valor//\'/\\\'}
+  printf "'%s'" "$valor"
+}
+
+cat > "$temporario/configuracao" <<EOF
+DOMINIO=$(literal_env "$dominio")
+EMAIL_ACME=$(literal_env "$email_acme")
+SQL_EDICAO=$(literal_env "$edicao")
 
 JWT_CHAVE=$(aleatorio 32)
 HASH_CHAVE=$(openssl rand -base64 32)
@@ -46,16 +64,21 @@ TDE_SENHA_CHAVE_MESTRA=Tm!$(aleatorio 12)Aa1
 TDE_SENHA_BACKUP=Tb!$(aleatorio 12)Aa1
 CERTIFICADO_CHAVES_SENHA=$senha_certificado
 
-Email__ServidorSmtp=$smtp
-Email__Porta=$porta
-Email__UsarSsl=false
-Email__Usuario=$smtp_usuario
-Email__Senha=$smtp_senha
-Email__EmailRemetente=$remetente
+Email__ServidorSmtp=$(literal_env "$smtp")
+Email__Porta=$(literal_env "$porta")
+Email__UsarSsl=$usar_ssl
+Email__Usuario=$(literal_env "$smtp_usuario")
+Email__Senha=$(literal_env "$smtp_senha")
+Email__EmailRemetente=$(literal_env "$remetente")
 
 BACKUP_INTERVALO_HORAS=6
 BACKUP_RETENCAO_DIAS=14
 EOF
+
+# Links no mesmo sistema de arquivos publicam os arquivos sem sobrescrever uma configuração existente.
+ln "$temporario/chaves-protecao.pfx" segredos/chaves-protecao.pfx
+publicou_certificado=true
+ln "$temporario/configuracao" .env
 
 echo
 echo "Pronto: .env e segredos/chaves-protecao.pfx criados."

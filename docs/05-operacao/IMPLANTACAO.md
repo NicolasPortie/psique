@@ -6,9 +6,10 @@ ajusta para produção.
 
 ## O que é preciso
 
-- **Servidor Linux** (por exemplo Ubuntu 24.04) com pelo menos 2 vCPU, 4 GB de memória e 40 GB de disco,
-  com Docker e o plugin Compose instalados. O SQL Server sozinho pede 2 GB de memória.
-- **Domínio** com um registro `A` apontando para o IP do servidor e as portas 80 e 443 liberadas.
+- **Servidor Linux x86-64** (por exemplo Ubuntu 24.04) com pelo menos 2 vCPU, 4 GB de memória e 40 GB de disco,
+  com Docker, o plugin Compose v2 (com suporte a `!reset`), Bash, OpenSSL, curl, Python 3,
+  flock e timeout. O SQL Server sozinho pede 2 GB de memória.
+- **Domínio** com um registro `A` apontando para o IP do servidor e as portas 80/TCP e 443/TCP liberadas (443/UDP se usar HTTP/3).
   O certificado HTTPS é emitido e renovado sozinho pelo Caddy (Let's Encrypt).
 - **SMTP transacional** (Amazon SES, Brevo, Resend, Google Workspace etc.). Sem e-mail não há
   confirmação de cadastro nem recuperação de senha. Na porta 587 a conexão usa STARTTLS; na 465,
@@ -29,13 +30,26 @@ ajusta para produção.
 Na raiz do repositório, no servidor:
 
 ```bash
-bash infra/gerar-segredos.sh
-docker compose -f docker-compose.yml -f docker-compose.producao.yml up -d --build
+bash infra/instalar.sh
 ```
 
-O primeiro comando pergunta domínio, e-mail e SMTP, gera senhas aleatórias no `.env` e cria
-`segredos/chaves-protecao.pfx`, o certificado que cifra as chaves dos dados. O segundo constrói as
-imagens, aplica as migrações, liga o TDE quando a edição permite e sobe tudo.
+Na primeira execução, o script pergunta o domínio, os e-mails e a configuração SMTP.
+Ele gera as senhas no `.env` e o PFX que protege o chaveiro de cifra em
+`segredos/chaves-protecao.pfx`. Na porta 465 a geração seleciona TLS direto. Use
+STARTTLS na configuração de porta 587. O servidor SMTP pode usar autenticação ou
+permitir envio pelo IP do servidor.
+
+Em seguida, o script valida a configuração, constrói as imagens, executa as
+migrações e liga o TDE quando a edição permite. Ele aguarda uma resposta saudável
+pelo domínio HTTPS e confere se a página inicial abre. Os limites padrão são 900
+segundos para a subida dos serviços e 180 para a verificação HTTPS, ajustáveis
+por `PSIQUE_PRAZO_SUBIDA` e `PSIQUE_PRAZO_SAUDE`.
+
+Depois de corrigir uma falha, execute o mesmo comando novamente. O script
+reutiliza o par `.env` e PFX e os volumes existentes. Se um dos arquivos do par
+estiver ausente, restaure o original antes de repetir. Para uma produção que
+ainda tem volumes existentes, preserve o chaveiro do Redis. Evite `docker compose
+down -v`, pois ele remove os volumes da pilha.
 
 Confira:
 
@@ -46,7 +60,7 @@ docker compose -f docker-compose.yml -f docker-compose.producao.yml logs backup
 ```
 
 A saúde deve responder `{"status":"Disponivel"}` e o log do backup terminar em `Backup concluído`.
-Abra `https://SEU-DOMINIO` e crie a primeira conta: o código de confirmação chega por e-mail.
+Abra `https://SEU-DOMINIO` e crie a primeira conta com um endereço de teste. Confirme que o código chega por e-mail e que um backup posterior ao cadastro contém o banco e o chaveiro do mesmo horário.
 
 ## O que guardar fora do servidor
 
@@ -62,8 +76,8 @@ armazenamento cifrado), **separados** da cópia dos backups:
 O serviço `backup` roda logo ao subir e depois a cada `BACKUP_INTERVALO_HORAS` (padrão 6 h), e guarda
 `BACKUP_RETENCAO_DIAS` dias (padrão 14) em `backups/`:
 
-- `backups/banco/Psique-AAAAMMDD-HHMM.bak`: banco completo, verificado com `RESTORE VERIFYONLY`;
-- `backups/chaves/protecao-dados-AAAAMMDD-HHMM.txt`: o chaveiro da API no mesmo instante, cifrado pelo PFX.
+- `backups/banco/Psique-AAAAMMDD-HHMMSS-NNNNNNNNN.bak`: banco completo, verificado com `RESTORE VERIFYONLY`;
+- `backups/chaves/protecao-dados-AAAAMMDD-HHMMSS-NNNNNNNNN.txt`: o chaveiro da API no mesmo instante, cifrado pelo PFX.
 
 O banco usa o modelo de recuperação simples, então o ponto de recuperação é o último backup: com o
 padrão, perde-se no máximo 6 horas. Diminua o intervalo se precisar de menos.
@@ -81,7 +95,7 @@ Coloque o `.bak` e o `.txt` de chaves do mesmo horário em `backups/banco` e `ba
 `.env` e `segredos/chaves-protecao.pfx` são os originais, e rode:
 
 ```bash
-bash infra/restaurar-backup.sh Psique-AAAAMMDD-HHMM.bak
+bash infra/restaurar-backup.sh Psique-AAAAMMDD-HHMMSS-NNNNNNNNN.bak
 ```
 
 O script para a API, recria o certificado do TDE quando ele existe, restaura o banco e o chaveiro e sobe
@@ -92,7 +106,7 @@ tempos: backup que nunca foi restaurado não é garantia.
 
 ```bash
 git pull
-docker compose -f docker-compose.yml -f docker-compose.producao.yml up -d --build
+bash infra/instalar.sh
 ```
 
 As migrações rodam antes da API. Antes de atualizar, confira que o último backup terminou bem.
