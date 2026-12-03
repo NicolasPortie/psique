@@ -22,3 +22,12 @@ Usar dados fictícios. Conferir documentação, comandos de empacotamento e limi
 ## Validação
 
 `dotnet build backend/Psique.slnx --nologo`, `dotnet test backend/Psique.Api.Tests/Psique.Api.Tests.csproj --no-build --nologo`, lint, typecheck, testes, build e `npm run test:e2e` no frontend. Rodar `npm run contraste` se tokens mudarem e conferir temas claro e escuro.
+
+## Comments
+
+- Entrega em `8732aca`. Os guias documentam o empacotamento Windows, o roteiro do runner, o uso de LocalDB e a verificação da VPS. A suíte ganhou cenários de modo Local, restrições de loopback e migração de um usuário preexistente.
+- `dotnet build backend/Psique.slnx --nologo` passou com zero avisos. `dotnet test backend/Psique.Api.Tests/Psique.Api.Tests.csproj --no-build --nologo` passou com 271 aprovados e 30 pulados. Redis real e Mailpit com STARTTLS estavam ativos. O script idempotente EF foi gerado e o modelo não tem alterações pendentes.
+- `npm run lint`, `npm run typecheck`, `npm test` (194 aprovados), `npm run build`, `npm run contraste` e `npm audit --audit-level=high` passaram. A auditoria do frontend retornou zero vulnerabilidades.
+- `PSIQUE_CHROMIUM_EXECUTABLE=/usr/bin/chromium npm run test:e2e -- --grep 'Rotas de acesso no modo Local|telas públicas não têm violações|o código responde a cada dígito'` aprovou 10 cenários em desktop e mobile, incluindo axe, 390/320 px e console das rotas locais. Esses cenários simulam o modo Local e a tela de confirmação por e-mail. Pela API real em Development, a consulta retornou Hospedado, as rotas exclusivas do Local deram 404 e a solicitação do código de cadastro foi aceita.
+- O Linux desta tarefa não executa LocalDB/DPAPI. A matriz em Windows e a suíte autenticada completa ficaram pendentes. A saúde do fluxo web real retornou 503 sem SQL Server. O 403 no domínio de camadas da MCR também impediu os testes de concorrência e migração relacional e a subida do Compose para produção.
+- A validação HTTPS, SMTP integrado ao cadastro, backup e restauração em VPS descartável segue pendente. Os testes separados de Redis e SMTP não equivalem à validação da pilha de produção. O trabalho ficou em commits locais de `codex/desktop-wip`.
