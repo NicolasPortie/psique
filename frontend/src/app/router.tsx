@@ -11,12 +11,12 @@ import { ExigePermissao } from './components/layout/exige-permissao';
 import { Shell } from './components/layout/shell';
 import { ConfiguracoesLayout } from './features/configuracoes/configuracoes-layout';
 import { destinoSeguro, rotaDeLogin } from './core/autenticacao/destino-login';
-import { obterEstadoSessao, restaurarSessao } from './core/autenticacao/autenticacao.service';
+import { obterEstadoSessao, obterImplantacao, restaurarSessao } from './core/autenticacao/autenticacao.service';
 import type { PermissaoAcesso } from './core/dominio/permissao-acesso';
 
-const LoginPage = lazy(() => import('./features/autenticacao/login-page'));
+const EntradaPublica = lazy(() => import('./features/autenticacao/entrada-publica'));
+const AcessoLocalPage = lazy(() => import('./features/autenticacao/acesso-local-page'));
 const CadastroPage = lazy(() => import('./features/autenticacao/cadastro-page'));
-const RecuperarSenhaPage = lazy(() => import('./features/autenticacao/recuperar-senha-page'));
 const RedefinirSenhaPage = lazy(() => import('./features/autenticacao/redefinir-senha-page'));
 const PainelPage = lazy(() => import('./features/painel/painel-page'));
 const ListaPacientesPage = lazy(() => import('./features/pacientes/lista-pacientes-page'));
@@ -55,9 +55,23 @@ async function rotaProtegida({ request }: { request: Request }) {
 }
 
 async function rotaPublica({ request }: { request: Request }) {
-  if (obterEstadoSessao().status === 'autenticado' || (await restaurarSessao()))
-    return redirect(destinoSeguro(new URL(request.url).searchParams.get('voltar')));
-  return null;
+  const url = new URL(request.url);
+  if (obterEstadoSessao().status === 'autenticado')
+    return redirect(destinoSeguro(url.searchParams.get('voltar')));
+
+  const implantacao = await obterImplantacao(request.signal).catch(() => {
+    throw new Error('Não foi possível conectar à Psique. Verifique se o serviço está aberto e tente novamente.');
+  });
+
+  if (implantacao.modo === 'Local' && implantacao.primeiroAcesso)
+    return url.pathname === '/primeiro-acesso' ? implantacao : redirect('/primeiro-acesso');
+  if (await restaurarSessao())
+    return redirect(destinoSeguro(url.searchParams.get('voltar')));
+  if (url.pathname === '/primeiro-acesso' || (implantacao.modo === 'Local' && url.pathname === '/cadastro'))
+    return redirect('/login');
+  if (implantacao.modo === 'Local' && url.pathname === '/redefinir-senha')
+    return redirect('/recuperar-senha');
+  return implantacao;
 }
 
 /** Tela cheia enquanto a sessão é restaurada: só a marca, sem layout que depois mudaria. */
@@ -81,24 +95,27 @@ const comPermissao = (permissao: PermissaoAcesso, elemento: ReactNode) => (
 
 export const router = createBrowserRouter([
   {
-    loader: rotaPublica,
     hydrateFallbackElement: restaurandoSessao,
     element: <LayoutAutenticacao />,
-    errorElement: <PaginaErro />,
+    errorElement: <PaginaErro tentarNovamente />,
     children: [
-      { path: '/login', handle: { titulo: 'Entrar' }, element: comSuspense(<LoginPage />) },
+      { path: '/login', loader: rotaPublica, handle: { titulo: 'Entrar' }, element: comSuspense(<EntradaPublica />) },
+      { path: '/primeiro-acesso', loader: rotaPublica, handle: { titulo: 'Configurar consultório' }, element: comSuspense(<AcessoLocalPage etapa="configuracao" />) },
       {
         path: '/cadastro',
+        loader: rotaPublica,
         handle: { titulo: 'Criar conta' },
         element: comSuspense(<CadastroPage />),
       },
       {
         path: '/recuperar-senha',
+        loader: rotaPublica,
         handle: { titulo: 'Recuperar senha' },
-        element: comSuspense(<RecuperarSenhaPage />),
+        element: comSuspense(<EntradaPublica recuperacao />),
       },
       {
         path: '/redefinir-senha',
+        loader: rotaPublica,
         handle: { titulo: 'Redefinir senha' },
         element: comSuspense(<RedefinirSenhaPage />),
       },

@@ -8,7 +8,7 @@ let obterContexto: () => number = () => 0;
 let envioSessaoEmAndamento: Promise<Response> | null = null;
 const caminhosComCookie = new Set([
   '/autenticacao/login', '/autenticacao/cadastro', '/autenticacao/token/renovar',
-  '/autenticacao/senha/alterar', '/autenticacao/sair',
+  '/autenticacao/senha/alterar', '/autenticacao/sair', '/autenticacao/primeiro-acesso', '/autenticacao/recuperacao-local',
 ]);
 
 function enviar(caminho: string, init: RequestInit): Promise<Response> {

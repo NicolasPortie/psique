@@ -82,6 +82,39 @@ export async function criarConta(request: CriarContaRequest) {
   return autenticacao;
 }
 
+export interface Implantacao {
+  modo: 'Local' | 'Hospedado';
+  primeiroAcesso: boolean;
+}
+
+export async function obterImplantacao(signal: AbortSignal) {
+  const resposta = await requisicaoPublica<RespostaApi<Implantacao>>('/autenticacao/implantacao', { signal });
+  const dados = extrairDados(resposta, 'Não foi possível identificar a instalação.');
+  if ((dados.modo !== 'Local' && dados.modo !== 'Hospedado') || typeof dados.primeiroAcesso !== 'boolean')
+    throw new Error('A API informou um modo de implantação desconhecido.');
+  return dados;
+}
+
+export async function configurarPrimeiroAcesso(body: Omit<CriarContaRequest, 'tokenEmail'> & { tokenInstalacao: string }) {
+  const contexto = iniciarTrocaDeAcesso();
+  const resposta = await requisicaoPublica<RespostaApi<{ autenticacao: AutenticacaoResponse; codigoRecuperacao: string }>>(
+    '/autenticacao/primeiro-acesso', { method: 'POST', body },
+  );
+  const dados = extrairDados(resposta, 'Não foi possível configurar o consultório.');
+  aplicarAutenticacao(dados.autenticacao, contexto);
+  return dados.codigoRecuperacao;
+}
+
+export async function recuperarAcessoLocal(body: { email: string; codigoRecuperacao: string; novaSenha: string }) {
+  iniciarTrocaDeAcesso();
+  const resposta = await requisicaoPublica<RespostaApi<{ codigoRecuperacao: string }>>(
+    '/autenticacao/recuperacao-local', { method: 'POST', body },
+  );
+  const dados = extrairDados(resposta, 'Não foi possível redefinir a senha.');
+  publicar({ status: 'anonimo', usuario: null, accessToken: null });
+  return dados.codigoRecuperacao;
+}
+
 export interface CodigoCadastro {
   identificador: string;
   expiraEm: string;

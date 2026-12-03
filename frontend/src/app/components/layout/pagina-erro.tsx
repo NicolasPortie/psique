@@ -1,11 +1,11 @@
 import { isRouteErrorResponse, useRouteError } from 'react-router';
 
 import { EstadoErro } from '../feedback/estados';
-import { BotaoLink } from '../ui/botao';
+import { Botao, BotaoLink } from '../ui/botao';
 import { Marca } from './marca';
 
 /** Fallback de rota: erro de carregamento do módulo ou exceção de renderização. */
-export function PaginaErro() {
+export function PaginaErro({ tentarNovamente = false }: { tentarNovamente?: boolean }) {
   const erro = useRouteError();
   const mensagem = isRouteErrorResponse(erro)
     ? erro.statusText || 'A página solicitada não está disponível.'
@@ -22,7 +22,9 @@ export function PaginaErro() {
           titulo="Não foi possível abrir esta página"
           mensagem={mensagem}
           acao={
-            <BotaoLink to="/painel" variante="primario">
+            tentarNovamente ? (
+              <Botao variante="primario" onClick={() => window.location.reload()}>Tentar novamente</Botao>
+            ) : <BotaoLink to="/painel" variante="primario">
               Ir para Hoje
             </BotaoLink>
           }

@@ -19,7 +19,7 @@ const schema = z.object({
 });
 type FormularioLogin = z.infer<typeof schema>;
 
-export default function LoginPage() {
+export default function LoginPage({ local = false }: { local?: boolean }) {
   const navigate = useNavigate();
   const [parametros] = useSearchParams();
   const [senhaVisivel, setSenhaVisivel] = useState(false);
@@ -90,12 +90,12 @@ export default function LoginPage() {
         </Botao>
       </form>
 
-      <p className="border-t border-line pt-4 text-base text-ink-muted sm:pt-6">
+      {!local && <p className="border-t border-line pt-4 text-base text-ink-muted sm:pt-6">
         Primeiro acesso?{' '}
         <Link to="/cadastro" className="inline-flex min-h-11 items-center font-medium">
           Criar conta
         </Link>
-      </p>
+      </p>}
     </div>
   );
 }
