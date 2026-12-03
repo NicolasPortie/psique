@@ -389,9 +389,16 @@ Psique.Api.Data.Cifra.CifraDeColuna.Configurar(
     Convert.FromBase64String(app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<SegurancaConfiguracao>>().Value.ChaveHashDados));
 if (implantacao.EhLocal)
 {
+    // A casca mantém o pipe aberto enquanto roda. Se fechar ou cair, o processo filho encerra.
+    _ = Task.Run(async () =>
+    {
+        await Console.In.ReadLineAsync();
+        app.Lifetime.StopApplication();
+    });
+
     // App desktop: não há contêiner de migrações; o banco é atualizado antes de qualquer acesso.
     using var escopoMigracao = app.Services.CreateScope();
-    await escopoMigracao.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    await escopoMigracao.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync(app.Lifetime.ApplicationStopping);
 }
 using (var escopo = app.Services.CreateScope())
 {
