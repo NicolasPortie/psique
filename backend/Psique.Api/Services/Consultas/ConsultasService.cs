@@ -309,7 +309,7 @@ public sealed partial class ConsultasService(
     private async Task<ConsultaResponse> AlterarStatusCoreAsync(Guid? usuarioId, Guid contaId, Guid id, AlterarStatusConsultaRequest request, string? ip, string? userAgent, CancellationToken ct)
     {
         var consulta = await dbContext.Consultas.Include(x => x.Paciente).Include(x => x.TipoAtendimento).SingleOrDefaultAsync(x => x.Id == id && x.ContaPsicologoId == contaId, ct) ?? throw new RegraNegocioException("Consulta não encontrada.", StatusCodes.Status404NotFound);
-        // Falta também encerra a consulta: ela já pode ter gerado cobrança, e a tela não oferece desfazer.
+        // Falta também encerra a consulta: ela já pode ter gerado cobrança. Só "realizada" tem desfazer, e por prazo curto (DesfazerRealizadaAsync).
         if (consulta.Status is StatusConsulta.Cancelada or StatusConsulta.Remarcada or StatusConsulta.Realizada or StatusConsulta.NaoCompareceu) throw new RegraNegocioException("Esta consulta não pode mais ter o status alterado.");
         if (request.Status is not (StatusConsulta.Confirmada or StatusConsulta.Cancelada or StatusConsulta.NaoCompareceu or StatusConsulta.Realizada)) throw new RegraNegocioException("Transição de status inválida.");
         // Desfecho (realizada ou falta) só existe depois que a consulta começou; ambos podem gerar cobrança.
@@ -357,6 +357,57 @@ public sealed partial class ConsultasService(
                 ct);
         }
 
+        return Mapear(consulta);
+    }
+
+    /// <summary>
+    /// Janela em que "Marcar como realizada" ainda pode ser desfeita. Passada a janela, a consulta fica encerrada,
+    /// porque a cobrança gerada pode já ter sido enviada ao paciente.
+    /// </summary>
+    public static readonly TimeSpan JanelaDesfazerRealizada = TimeSpan.FromMinutes(10);
+
+    public async Task<ConsultaResponse> DesfazerRealizadaAsync(Guid usuarioId, Guid contaId, Guid id, string? ip, string? userAgent, CancellationToken ct)
+    {
+        await autorizacao.ObterUsuarioAtivoAsync(usuarioId, contaId, ct);
+        await using var travaAgenda = await Shared.Concorrencia.TravaOperacao.AdquirirAsync(dbContext, $"agenda:{contaId:N}", ct);
+
+        var consulta = await dbContext.Consultas.Include(x => x.Paciente).Include(x => x.TipoAtendimento).SingleOrDefaultAsync(x => x.Id == id && x.ContaPsicologoId == contaId, ct) ?? throw new RegraNegocioException("Consulta não encontrada.", StatusCodes.Status404NotFound);
+        if (consulta.Status != StatusConsulta.Realizada) throw new RegraNegocioException("Só dá para desfazer uma sessão marcada como realizada.", StatusCodes.Status422UnprocessableEntity);
+
+        // O último registro do histórico diz quando e a partir de qual estado a consulta virou realizada.
+        var desfecho = await dbContext.HistoricosConsulta
+            .Where(x => x.ContaPsicologoId == contaId && x.ConsultaId == id)
+            .OrderByDescending(x => x.CriadoEm)
+            .FirstOrDefaultAsync(ct);
+        if (desfecho is null || desfecho.StatusNovo != StatusConsulta.Realizada || desfecho.StatusAnterior is null)
+            throw new RegraNegocioException("Esta sessão não pode mais ser reaberta.", StatusCodes.Status422UnprocessableEntity);
+        if (DateTimeOffset.UtcNow - desfecho.CriadoEm > JanelaDesfazerRealizada)
+            throw new RegraNegocioException("O prazo para desfazer já passou. A sessão continua como realizada.", StatusCodes.Status422UnprocessableEntity);
+
+        // Só a cobrança criada automaticamente por este desfecho é cancelada; cobrança manual nunca é tocada.
+        var criadasPeloDesfecho = dbContext.LogsAuditoria
+            .Where(x => x.ContaPsicologoId == contaId && x.TipoAcao == "PagamentoCriadoDesfecho" && x.Entidade == nameof(Pagamento) && x.CriadoEm >= desfecho.CriadoEm.AddMinutes(-1))
+            .Select(x => x.EntidadeId);
+        var cobrancas = await dbContext.Pagamentos
+            .Where(x => x.ContaPsicologoId == contaId && x.ConsultaId == id && x.Status != StatusPagamento.Cancelado && criadasPeloDesfecho.Contains(x.Id))
+            .ToListAsync(ct);
+        if (cobrancas.Any(x => x.Status != StatusPagamento.Pendente))
+            throw new RegraNegocioException("A cobrança desta sessão já foi movimentada. Cancele ou estorne o pagamento antes de reabrir a sessão.", StatusCodes.Status422UnprocessableEntity);
+
+        var agora = DateTimeOffset.UtcNow;
+        foreach (var cobranca in cobrancas)
+        {
+            cobranca.Status = StatusPagamento.Cancelado;
+            cobranca.AtualizadoEm = agora;
+            auditoria.Registrar(contaId, usuarioId, "PagamentoCanceladoDesfecho", nameof(Pagamento), cobranca.Id, "Cobrança cancelada porque a sessão foi reaberta.", new { Status = StatusPagamento.Pendente }, new { Status = StatusPagamento.Cancelado }, ip, userAgent);
+        }
+
+        var anterior = consulta.Status;
+        consulta.Status = desfecho.StatusAnterior.Value;
+        consulta.AtualizadoEm = agora;
+        dbContext.HistoricosConsulta.Add(new() { Id = Guid.NewGuid(), ContaPsicologoId = contaId, ConsultaId = id, UsuarioId = usuarioId, StatusAnterior = anterior, StatusNovo = consulta.Status, Descricao = "Desfecho desfeito: a sessão voltou a aguardar o registro." });
+        auditoria.Registrar(contaId, usuarioId, "DesfechoConsultaDesfeito", nameof(Consulta), id, "Desfecho da consulta desfeito.", new { Status = anterior }, new { Status = consulta.Status }, ip, userAgent);
+        await dbContext.SaveChangesAsync(ct);
         return Mapear(consulta);
     }
 

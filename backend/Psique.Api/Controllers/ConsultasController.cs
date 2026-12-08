@@ -24,6 +24,8 @@ public sealed class ConsultasController(IConsultasService consultasService) : Co
     public async Task<IActionResult> CancelarSerie(Guid id, CancelarSerieRequest request, CancellationToken ct) => Ok(RespostaApi<CancelamentoSerieResponse>.ComSucesso(await consultasService.CancelarSerieAsync(ObterUsuarioId(), ObterContaPsicologoId(), id, request, ObterIp(), ObterUserAgent(), ct)));
     [HttpPatch("{id:guid}/status")]
     public async Task<IActionResult> AlterarStatus(Guid id, AlterarStatusConsultaRequest request, CancellationToken ct) => Ok(RespostaApi<ConsultaResponse>.ComSucesso(await consultasService.AlterarStatusAsync(ObterUsuarioId(), ObterContaPsicologoId(), id, request, ObterIp(), ObterUserAgent(), ct)));
+    [HttpPost("{id:guid}/desfazer-realizada")]
+    public async Task<IActionResult> DesfazerRealizada(Guid id, CancellationToken ct) => Ok(RespostaApi<ConsultaResponse>.ComSucesso(await consultasService.DesfazerRealizadaAsync(ObterUsuarioId(), ObterContaPsicologoId(), id, ObterIp(), ObterUserAgent(), ct)));
     [HttpPatch("{id:guid}/remarcar")]
     public async Task<IActionResult> Remarcar(Guid id, RemarcarConsultaRequest request, CancellationToken ct) => Ok(RespostaApi<ConsultaResponse>.ComSucesso(await consultasService.RemarcarAsync(ObterUsuarioId(), ObterContaPsicologoId(), id, request, ObterIp(), ObterUserAgent(), ct)));
 }

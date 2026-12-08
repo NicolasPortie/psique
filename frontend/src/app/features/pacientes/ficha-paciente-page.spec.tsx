@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -34,7 +34,7 @@ describe('ficha do paciente com acesso parcial ou erro', () => {
     vi.stubGlobal('fetch', fetch);
     renderFicha('/pacientes/p1?aba=consultas');
     await screen.findByRole('heading', { name: 'Ana Silva' });
-    expect(screen.queryByRole('link', { name: 'Agendar consulta' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Nova consulta' })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Consultas/ })).not.toBeInTheDocument();
     expect(screen.queryByText('Nada agendado')).not.toBeInTheDocument();
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
@@ -56,10 +56,23 @@ describe('ficha do paciente com acesso parcial ou erro', () => {
       dados: url.includes('/consultas?') ? [] : { ...paciente, status: 'Inativo' } }))));
     renderFicha();
     await screen.findByRole('heading', { name: 'Ana Silva' });
-    expect(screen.queryByRole('link', { name: 'Agendar consulta' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Nova consulta' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: /Consultas/ }));
     await screen.findByText('Nenhuma consulta no último ano');
-    expect(screen.queryByRole('link', { name: 'Agendar consulta' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Nova consulta' })).not.toBeInTheDocument();
+  });
+
+  it('consentimento só é registrado depois da confirmação, que explica que não se desfaz', async () => {
+    const fetch = vi.fn((url: string, init?: RequestInit) => Promise.resolve(Response.json({ sucesso: true,
+      dados: url.includes('/consultas?') ? [] : init?.method === 'POST' ? { ...paciente, consentimentoRegistradoEm: '2026-12-03T12:00:00Z' } : paciente })));
+    vi.stubGlobal('fetch', fetch);
+    renderFicha();
+    await userEvent.click(await screen.findByRole('button', { name: 'Registrar consentimento' }));
+    const dialogo = await screen.findByRole('alertdialog', { name: 'Registrar o consentimento?' });
+    expect(dialogo).toHaveTextContent('não pode ser desfeito');
+    expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Registrar consentimento' }));
+    await waitFor(() => expect(fetch.mock.calls.some(([url, init]) => String(url).endsWith('/pacientes/p1/consentimento') && init?.method === 'POST')).toBe(true));
   });
 
   it('falha no financeiro é recuperável e não deixa os totais carregando para sempre', async () => {

@@ -1,6 +1,7 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
-import { Link, Outlet } from 'react-router';
+import { Link, Outlet, useMatches } from 'react-router';
 
+import type { Implantacao } from '../../core/autenticacao/autenticacao.service';
 import { MARCA } from '../../core/marca';
 import { definirPreferenciaTema, usePreferenciaTema } from '../../core/tema/tema';
 import { useTituloRota } from '../../core/use-titulo-rota';
@@ -42,6 +43,7 @@ function FotoAmbiente({ posicao, className }: { posicao: string; className?: str
  */
 export function LayoutAutenticacao() {
   useTituloRota();
+  const local = useMatches().some(({ loaderData }) => (loaderData as Implantacao | undefined)?.modo === 'Local');
   const preferenciaTema = usePreferenciaTema();
   const IconeTema = preferenciaTema === 'escuro' ? Moon : preferenciaTema === 'claro' ? Sun : Monitor;
 
@@ -74,11 +76,17 @@ export function LayoutAutenticacao() {
             </div>
           </div>
           <footer className="mx-auto flex w-full max-w-[24rem] flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-[env(safe-area-inset-bottom)] text-xs text-ink-muted lg:mt-12">
-          <p>© 2026 {MARCA.nome}</p>
-          <nav aria-label="Informações legais" className="flex gap-4">
-            <Link to="/privacidade" className="inline-flex min-h-11 items-center text-ink-muted hover:text-ink">Privacidade</Link>
-            <Link to="/termos" className="inline-flex min-h-11 items-center text-ink-muted hover:text-ink">Termos de uso</Link>
-          </nav>
+            {!local && <p>© 2026 {MARCA.nome}</p>}
+            <nav aria-label="Informações legais" className="flex gap-4">
+              {local ? (
+                <Link to="/licenca" className="inline-flex min-h-11 items-center text-ink-muted hover:text-ink">Licença MIT</Link>
+              ) : (
+                <>
+                  <Link to="/privacidade" className="inline-flex min-h-11 items-center text-ink-muted hover:text-ink">Privacidade</Link>
+                  <Link to="/termos" className="inline-flex min-h-11 items-center text-ink-muted hover:text-ink">Termos de uso</Link>
+                </>
+              )}
+            </nav>
           </footer>
         </main>
       </div>

@@ -55,7 +55,8 @@ public sealed record PainelConsultaHojeResponse(
     string TipoAtendimento,
     string Modalidade,
     string Status,
-    bool PodeRegistrarSessao);
+    bool PodeRegistrarSessao,
+    Guid PacienteId);
 
 public sealed record PainelDiaSemanaResponse(
     DateOnly Data,

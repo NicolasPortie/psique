@@ -144,3 +144,9 @@ export async function salvarBloqueio(id: string | null, request: SalvarBloqueioA
 export async function removerBloqueio(id: string) {
   await requisicaoApi<void>(`/agenda/bloqueios/${id}`, { method: 'DELETE' });
 }
+
+/** Reabre uma sessão marcada como realizada há pouco; a API recusa fora do prazo ou com cobrança já movimentada. */
+export async function desfazerConsultaRealizada(id: string) {
+  const resposta = await requisicaoApi<RespostaApi<Consulta>>(`/consultas/${id}/desfazer-realizada`, { method: 'POST' });
+  return extrairDados(resposta, 'Não foi possível desfazer.');
+}

@@ -1,19 +1,10 @@
 # Documento Inicial do Projeto — Sistema para Psicólogo
 
-## Decisao de Produto: SaaS Multi-Conta
+## Direção do projeto
 
-A Psique será desenvolvida como um produto SaaS para psicologos, com foco inicial em consultorios individuais.
+A Psique é um aplicativo de código aberto para consultórios de psicólogos autônomos, distribuído sob a [licença MIT](../../LICENSE). O uso principal é pelo app Windows, que roda no computador do consultório. A implantação em servidor próprio é uma opção para quem mantém sua própria instalação.
 
-O produto sera comercializado como assinatura, mas cada psicologo tera uma conta propria no sistema, funcionando como o ERP/gestor do seu consultorio.
-
-Na pratica, a Psique une duas ideias:
-
-* Produto SaaS: codigo-base unico, atualizacoes centralizadas, possibilidade de planos, modulos, assinaturas e provisionamento futuro.
-* Sistema individual por conta: cada psicologo usa uma conta propria, com seus pacientes, agenda, registros clinicos, pagamentos, configuracoes e integracoes isoladas.
-
-Essa direcao evita construir um projeto artesanal diferente para cada cliente.
-
-O dominio do sistema continua pensado para um psicologo autonomo por conta. A operacao comercial pode ter muitos clientes, mas os dados de cada consultorio devem ficar isolados por conta.
+Cada conta representa um consultório individual, com pacientes, agenda, registros clínicos, pagamentos, configurações e integrações isolados.
 
 ## 1. Ideia do Projeto
 
@@ -44,16 +35,7 @@ O público-alvo principal do sistema é o psicólogo autônomo ou profissional q
 
 O projeto será pensado para um psicólogo autônomo por conta.
 
-O cliente ideal inicial é o psicólogo autônomo que quer um sistema próprio para organizar sua rotina, sem depender de planilhas, agenda manual ou ferramentas soltas.
-
-A Psique deve ser tratada como um SaaS de nicho:
-
-* Assinatura recorrente.
-* Planos comerciais futuros.
-* Módulos ativáveis.
-* Atualização centralizada do código.
-* Conta isolada por psicólogo.
-* Possibilidade futura de painel administrativo da plataforma.
+O público inicial é o psicólogo autônomo que quer organizar a rotina em um único aplicativo.
 
 O paciente não será o usuário principal do sistema. Ele poderá interagir com o chatbot ou com uma área simples para agendamento, mas o foco do projeto será a gestão feita pelo psicólogo.
 
@@ -439,9 +421,7 @@ O profissional poderá definir:
 
 Essa flexibilidade torna o sistema mais útil, pois cada profissional pode adaptar o funcionamento à sua rotina.
 
-### 6.15 Modelo SaaS e Contas
-
-A Psique deve ser preparada para crescer como produto SaaS.
+### 6.15 Isolamento por conta
 
 Regras iniciais:
 
@@ -450,10 +430,8 @@ Regras iniciais:
 * Cada conta deve representar um consultório individual.
 * Os dados de pacientes, agenda, pagamentos, sessões e registros clínicos devem ficar isolados por conta.
 * O MVP deve usar `ContaPsicologoId` nas tabelas de domínio que guardam dados da conta.
-* A operação comercial futura poderá criar um painel central para clientes, planos, assinaturas e provisionamento.
-* Dados comerciais da assinatura não devem se misturar com dados clínicos.
 
-Módulos futuros podem ser ativados conforme plano:
+Recursos do consultório incluem:
 
 * WhatsApp Bridge.
 * Chatbot administrativo.
@@ -503,7 +481,7 @@ O chatbot deverá ter limites claros para não transformar uma conversa administ
 
 ## 9. Resumo da Proposta
 
-O projeto será um SaaS de gestão para psicólogos, com foco em contas individuais de consultório. Para cada psicólogo, o sistema funciona como seu gestor próprio, com agenda, registro de sessões, histórico de pacientes, controle de pagamentos, relatórios e organização dos atendimentos.
+A Psique é um aplicativo de gestão para psicólogos, com foco em contas individuais de consultório. Reúne agenda, registro de sessões, histórico de pacientes, controle de pagamentos, relatórios e organização dos atendimentos.
 
 O diferencial do sistema será a possibilidade de integrar um assistente virtual administrativo, capaz de automatizar agendamentos, remarcações, cancelamentos, confirmações e lembretes.
 

@@ -15,13 +15,15 @@ import { Aniversarios } from './components/aniversarios';
 import { FilaDeAtencao } from './components/fila-de-atencao';
 import { PrimeirosPassos } from './components/primeiros-passos';
 import { ProximaSessao } from './components/proxima-sessao';
+import { useAgora } from '../../core/hooks/use-agora';
 import { SessoesSemDesfecho } from './components/sessoes-sem-desfecho';
 import { ReguaDoDia } from './components/regua-do-dia';
 import { SemanaEmBarras } from './components/semana-em-barras';
 import { obterResumoPainel, painelKeys } from './painel.api';
-import { resumoDoDia, saudacao } from './painel.apresentacao';
+import { podeEntrarNaSessao, resumoDoDia, saudacao } from './painel.apresentacao';
 
 export default function PainelPage() {
+  const agora = useAgora();
   const { data, error, isPending, isFetching, refetch } = useQuery({
     queryKey: painelKeys.resumo(),
     queryFn: ({ signal }) => obterResumoPainel({ signal }),
@@ -39,8 +41,9 @@ export default function PainelPage() {
     );
   }
 
-  const agora = new Date();
   const proxima = data.proximasConsultas?.[0] ?? null;
+  // Uma única ação primária por tela: quando "Entrar na sessão" está disponível, ela é a primária.
+  const entrarDisponivel = proxima ? podeEntrarNaSessao(proxima, agora) : false;
   const semDesfecho = data.consultasSemDesfecho ?? [];
   const semConsultasHoje = data.consultasHoje.length === 0;
 
@@ -55,7 +58,7 @@ export default function PainelPage() {
             <BotaoLink to="/agenda" variante="secundario">
               Abrir agenda
             </BotaoLink>
-            <BotaoLink to="/consultas/nova" variante="primario">
+            <BotaoLink to="/consultas/nova" variante={entrarDisponivel ? 'secundario' : 'primario'}>
               <Plus size={16} aria-hidden="true" />
               Nova consulta
             </BotaoLink>

@@ -1,7 +1,7 @@
 import type { DescricaoEstado } from '../../core/dominio/estado';
 import { formatarHora, mesmoDia } from '../../core/formatacao/datas';
 import { capitalizar, pluralizar } from '../../core/formatacao/texto';
-import type { PainelResumo } from './painel.types';
+import type { PainelConsulta, PainelResumo } from './painel.types';
 
 type Prioridade = PainelResumo['prioridades'][number];
 
@@ -76,3 +76,10 @@ export function quandoSera(inicio: Date, fim: Date, agora: Date) {
   if (mesmoDia(inicio, amanha)) return `Amanhã às ${formatarHora(inicio)}`;
   return `${capitalizar(diaLongo.format(inicio))} às ${formatarHora(inicio)}`;
 }
+
+export const linkValido = (consulta: PainelConsulta) =>
+  consulta.linkOnline && /^https?:\/\//i.test(consulta.linkOnline) ? consulta.linkOnline : null;
+export const comecaEmBreve = (consulta: PainelConsulta, agora: Date) => new Date(consulta.inicioEm).getTime() - agora.getTime() < 30 * 60_000;
+
+/** "Entrar na sessão" aparece: o painel usa para manter uma única ação primária na tela. */
+export const podeEntrarNaSessao = (consulta: PainelConsulta, agora: Date) => Boolean(linkValido(consulta)) && comecaEmBreve(consulta, agora);

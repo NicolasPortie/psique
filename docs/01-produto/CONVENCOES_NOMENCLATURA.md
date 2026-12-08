@@ -38,21 +38,14 @@ User
 ClinicalRecord
 ```
 
-## Regra Para o Modelo SaaS
+## Conta do consultório
 
-A Psique será operada como SaaS multi-conta.
+Cada conta representa o consultório de um psicólogo autônomo.
 
-O dominio principal do consultorio continua sendo escrito em portugues e pensado para uma conta de psicologo autonomo.
-
-Quando surgirem recursos da plataforma SaaS, separar claramente os nomes da camada comercial dos nomes do dominio clinico/administrativo.
-
-Exemplos da camada SaaS/conta:
+Exemplos da conta e do seu estado:
 
 ```txt
 ContaPsicologo
-Plano
-Assinatura
-ModuloContratado
 StatusContaPsicologo
 ```
 
@@ -71,9 +64,7 @@ IntegracaoWhatsApp
 Regras:
 
 - usar `ContaPsicologoId` nas tabelas de dominio que guardam dados da conta;
-- nao usar `PsicologoId` como separador principal de dados;
-- dados comerciais da assinatura devem ficar fora das tabelas clinicas;
-- nomes da plataforma SaaS devem deixar claro que pertencem a operacao do produto, nao ao prontuario ou rotina clinica.
+- nao usar `PsicologoId` como separador principal de dados.
 
 ## Onde Usar Portugues
 

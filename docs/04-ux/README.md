@@ -86,7 +86,8 @@ Para qualquer mudança de interface:
 2. Conferir a tela em 390 px e 1440 px, nos temas claro e escuro.
 3. Abrir gavetas, diálogos e menus da tela alterada.
 4. Console do navegador sem erros.
-5. `npm run test:e2e` com a API e o front rodando. A suíte inclui a ausência de rolagem horizontal em 390 px e 320 px e a varredura de acessibilidade (axe, WCAG A e AA) nos temas claro e escuro, com gavetas abertas.
+5. Percorrer as dez heurísticas de [`heuristicas-nielsen.md`](heuristicas-nielsen.md) e registrar o que ficar pendente.
+6. `npm run test:e2e` com a API e o front rodando. A suíte inclui a ausência de rolagem horizontal em 390 px e 320 px e a varredura de acessibilidade (axe, WCAG A e AA) nos temas claro e escuro, com gavetas abertas.
 
 Imagens: ver [`imagens.md`](imagens.md) (única foto, origem e como trocar).
 

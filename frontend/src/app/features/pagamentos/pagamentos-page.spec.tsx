@@ -79,7 +79,7 @@ describe('PagamentosPage', () => {
 
     const lista = within(await screen.findByRole('table', { name: 'Pagamentos' }));
     expect(lista.getByRole('link', { name: 'Ana Silva' })).toHaveAttribute('href', '/pacientes/p1?aba=financeiro');
-    expect(lista.getAllByText(/Pendente|Vencido/).length).toBeGreaterThan(0);
+    expect(lista.getAllByText(/A receber|Vencido/).length).toBeGreaterThan(0);
     expect(screen.getByLabelText('Totais do período')).toHaveTextContent('Recebido');
   });
 

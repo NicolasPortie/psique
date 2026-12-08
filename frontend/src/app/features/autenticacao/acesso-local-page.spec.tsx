@@ -30,9 +30,7 @@ describe('acesso local', () => {
     await usuario.type(screen.getByLabelText('E-mail'), 'psicologa@exemplo.test');
     await usuario.type(screen.getByLabelText('Senha', { exact: true }), 'senha-local');
     await usuario.type(screen.getByLabelText('Confirmar senha'), 'senha-local');
-    await usuario.click(screen.getByRole('checkbox'));
-    await usuario.tab();
-    await usuario.tab();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     await usuario.tab();
     expect(screen.getByRole('button', { name: 'Configurar consultório' })).toHaveFocus();
     await usuario.keyboard('{Enter}');
@@ -40,7 +38,7 @@ describe('acesso local', () => {
     const titulo = await screen.findByRole('heading', { name: 'Guarde seu código de recuperação' });
     expect(titulo).toHaveFocus();
     expect(configurarPrimeiroAcesso).toHaveBeenCalledWith({
-      email: 'psicologa@exemplo.test', senha: 'senha-local', aceitouTermos: true, tokenInstalacao: token,
+      email: 'psicologa@exemplo.test', senha: 'senha-local', tokenInstalacao: token,
     });
     expect(screen.getByText('ABCD-EFGH-JKMN-PQRS-TUVW')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Abrir consultório' })).toHaveAttribute('href', '/painel');

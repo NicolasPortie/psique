@@ -1,10 +1,11 @@
 import type { DescricaoEstado } from '../../core/dominio/estado';
 import type { FormaPagamento, Pagamento, StatusPagamento } from './pagamentos.api';
 
+/** Mesmas palavras dos filtros e totais do Financeiro ("A receber", "Recebido"), do ponto de vista do consultório. */
 export const estadosPagamento: Record<StatusPagamento, DescricaoEstado> = {
-  Pendente: { rotulo: 'Pendente', tom: 'aviso', marca: 'meio' },
+  Pendente: { rotulo: 'A receber', tom: 'aviso', marca: 'meio' },
   AguardandoConfirmacao: { rotulo: 'Em confirmação', tom: 'aviso', marca: 'anel' },
-  Pago: { rotulo: 'Pago', tom: 'sucesso', marca: 'check' },
+  Pago: { rotulo: 'Recebido', tom: 'sucesso', marca: 'check' },
   Reembolsado: { rotulo: 'Reembolsado', tom: 'neutro', marca: 'seta' },
   Cancelado: { rotulo: 'Cancelado', tom: 'neutro', marca: 'riscado' },
 };

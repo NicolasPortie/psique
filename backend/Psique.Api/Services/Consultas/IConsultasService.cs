@@ -10,5 +10,6 @@ public interface IConsultasService
     Task<SerieConsultasResponse> CriarSerieAsync(Guid usuarioId, Guid contaId, CriarConsultaRequest request, string? ip, string? userAgent, CancellationToken ct);
     Task<CancelamentoSerieResponse> CancelarSerieAsync(Guid usuarioId, Guid contaId, Guid id, CancelarSerieRequest request, string? ip, string? userAgent, CancellationToken ct);
     Task<ConsultaResponse> AlterarStatusAsync(Guid usuarioId, Guid contaId, Guid id, AlterarStatusConsultaRequest request, string? ip, string? userAgent, CancellationToken ct);
+    Task<ConsultaResponse> DesfazerRealizadaAsync(Guid usuarioId, Guid contaId, Guid id, string? ip, string? userAgent, CancellationToken ct);
     Task<ConsultaResponse> RemarcarAsync(Guid usuarioId, Guid contaId, Guid id, RemarcarConsultaRequest request, string? ip, string? userAgent, CancellationToken ct);
 }

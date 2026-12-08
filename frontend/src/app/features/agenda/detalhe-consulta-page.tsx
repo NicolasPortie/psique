@@ -28,8 +28,10 @@ import { estadosLembrete } from '../lembretes/lembretes.rotulos';
 import { pagamentosKeys } from '../pagamentos/pagamentos.api';
 import { estadosPagamento } from '../pagamentos/pagamentos.rotulos';
 import { painelKeys } from '../painel/painel.api';
+import { useDesfazerRealizada } from './use-desfazer-realizada';
 import { agendaKeys, alterarStatusConsulta, cancelarSerieConsultas, obterConsulta, obterConfiguracaoAgenda } from './agenda.api';
 import { estadosConsulta, rotulosModalidade, rotulosOrigem } from './agenda.rotulos';
+import { ConfirmarFalta } from './components/confirmar-falta';
 import { DialogoRemarcar } from './components/dialogo-remarcar';
 import { HistoricoConsulta } from './components/historico-consulta';
 import type { StatusConsulta } from './agenda.types';
@@ -41,7 +43,7 @@ const mensagensStatus: Partial<Record<StatusConsulta, string>> = {
   Confirmada: 'Consulta confirmada.',
   Realizada: 'Consulta marcada como realizada.',
   Cancelada: 'Consulta cancelada.',
-  NaoCompareceu: 'Não comparecimento registrado.',
+  NaoCompareceu: 'Falta registrada.',
 };
 
 type AcaoPendente = 'cancelar' | 'cancelar-serie' | 'nao-compareceu' | null;
@@ -90,6 +92,7 @@ export default function DetalheConsultaPage() {
     onError: (erro) => notificar.erro(mensagemDeErro(erro, 'Não foi possível criar a declaração.')),
   });
 
+  const oferecerDesfazer = useDesfazerRealizada();
   const alterarStatus = useMutation({
     mutationFn: ({ status, motivo }: { status: StatusConsulta; motivo?: string }) =>
       alterarStatusConsulta(id, { status, justificativa: motivo?.trim() || null }),
@@ -100,7 +103,8 @@ export default function DetalheConsultaPage() {
         queryClient.invalidateQueries({ queryKey: pagamentosKeys.todos }),
         queryClient.invalidateQueries({ queryKey: lembretesKeys.todos }),
       ]);
-      notificar.sucesso(mensagensStatus[status] ?? 'Status atualizado.');
+      if (status === 'Realizada') oferecerDesfazer(id);
+      else notificar.sucesso(mensagensStatus[status] ?? 'Status atualizado.');
       fecharAcao();
     },
     onError: (erro) => {
@@ -164,7 +168,7 @@ export default function DetalheConsultaPage() {
       ? [
           { rotulo: 'Remarcar…', icone: <CalendarClock size={16} />, aoSelecionar: () => setRemarcando(true) },
           ...(comecou && !passou
-            ? [{ rotulo: 'Registrar não comparecimento…', icone: <UserX size={16} />, aoSelecionar: () => setAcaoPendente('nao-compareceu') }]
+            ? [{ rotulo: 'Registrar falta…', icone: <UserX size={16} />, aoSelecionar: () => setAcaoPendente('nao-compareceu') }]
             : []),
           { rotulo: 'Cancelar consulta…', icone: <XCircle size={16} />, perigo: true, separador: true, aoSelecionar: () => setAcaoPendente('cancelar') },
           ...(consulta.serieId && proximasNaSerie > 0
@@ -337,17 +341,14 @@ export default function DetalheConsultaPage() {
         </div>
       </Confirmacao>
 
-      <Confirmacao
+      <ConfirmarFalta
         aberto={acaoPendente === 'nao-compareceu'}
         aoMudar={(aberto) => !aberto && fecharAcao()}
-        titulo="Registrar não comparecimento?"
-        descricao={`${consulta.paciente} será registrado como ausente nesta consulta.`}
-        rotuloConfirmar="Registrar ausência"
+        paciente={consulta.paciente}
         carregando={alterarStatus.isPending}
+        erro={erroAcao}
         aoConfirmar={() => alterarStatus.mutate({ status: 'NaoCompareceu' })}
-      >
-        {erroAcao ? <p role="alert" className="text-sm text-danger-ink">{erroAcao}</p> : null}
-      </Confirmacao>
+      />
 
       <Confirmacao
         aberto={acaoPendente === 'cancelar-serie'}

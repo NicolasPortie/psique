@@ -12,32 +12,22 @@ As regras de nomenclatura do projeto estão definidas em `CONVENCOES_NOMENCLATUR
 
 No back-end, nomes relacionados ao domínio do sistema devem ser escritos em português do Brasil. Inglês deve ser usado apenas quando for padrão técnico do ASP.NET Core, C#, EF Core, bibliotecas ou arquivos de configuração.
 
-A Psique será desenvolvida como um produto SaaS multi-conta.
+A Psique é um aplicativo de código aberto com isolamento por conta. A API
+atende ao app Windows e à instalação em servidor próprio.
 
 Na pratica:
 
-- o codigo-base do back-end sera unico para todos os clientes;
+- o código-base do back-end é o mesmo nas duas formas de instalação;
 - cada psicologo tera sua propria `ContaPsicologo`;
 - cada conta representa um consultorio individual;
 - as entidades principais do dominio devem usar `ContaPsicologoId` quando armazenarem dados da rotina do consultorio;
 - dados profissionais do psicologo da conta devem ficar em `DadosProfissionaisPsicologo`;
-- a separacao entre clientes deve acontecer por conta e regra de acesso.
+- a separação entre consultórios deve acontecer por conta e regra de acesso.
 
-Essa decisao permite vender o produto como SaaS sem criar um projeto separado para cada psicologo.
-
-## Camadas do Produto SaaS
-
-O back-end deve diferenciar duas camadas conceituais:
+## Domínio do consultório
 
 ```txt
-Camada SaaS
-  -> contas
-  -> planos
-  -> assinaturas
-  -> modulos
-  -> status comercial
-
-Camada da Conta do Consultorio
+Conta do consultório
   -> pacientes
   -> agenda
   -> consultas
@@ -46,10 +36,6 @@ Camada da Conta do Consultorio
   -> WhatsApp
   -> auditoria
 ```
-
-A primeira implementacao deve focar na Camada da Conta do Consultorio.
-
-A camada SaaS de planos, assinaturas e modulos pode evoluir depois sem misturar dados comerciais com dados clinicos.
 
 ## Stack Definida
 
@@ -440,14 +426,9 @@ Regras:
 - filtrar dados de dominio por `ContaPsicologoId`;
 - validar que entidades relacionadas pertencem a mesma conta;
 - manter secrets e tokens de Bridge vinculados a conta;
-- registrar auditoria com `ContaPsicologoId`;
-- tratar logs comerciais da plataforma separadamente dos registros clinicos.
+- registrar auditoria com `ContaPsicologoId`.
 
-O objetivo e cada usuario/psicologo ter sua propria conta dentro do SaaS.
-
-## Modulos SaaS e Feature Flags
-
-O produto podera ter planos e modulos ativaveis, mas isso nao deve virar complexidade prematura.
+## Módulos e configuração
 
 No back-end, a direcao inicial e preparar configuracoes simples para habilitar ou desabilitar recursos por conta.
 
@@ -465,7 +446,7 @@ Modulos candidatos:
 - IA assistiva futura;
 - Documentos.
 
-Essas configuracoes devem ser lidas pelos services quando uma funcionalidade depender de plano/modulo.
+Os services consultam essas configurações quando uma funcionalidade depende de um módulo.
 
 Evitar regras hardcoded por cliente.
 
@@ -760,7 +741,7 @@ Com:
 - Swagger/OpenAPI para documentação;
 - versionamento de rotas;
 - preparação para autenticação, autorização e auditoria;
-- operacao SaaS com isolamento por conta.
+- operação com isolamento por conta.
 
 Essa abordagem busca equilibrar:
 
@@ -769,5 +750,4 @@ Essa abordagem busca equilibrar:
 - manutenção;
 - clareza;
 - facilidade de consumo por outros clientes;
-- crescimento futuro sem excesso de complexidade inicial;
-- capacidade de vender o produto como SaaS multi-conta sem criar um projeto separado por psicologo.
+- evolução do projeto sem excesso de complexidade inicial.

@@ -80,7 +80,7 @@ export function ConsultasDoPaciente({ pacienteId, podeAgendar = true }: { pacien
         descricao={podeAgendar ? 'Agende a primeira consulta. Para acompanhamento contínuo, repita toda semana.' : 'Este paciente está inativo. Reative o cadastro para agendar novas consultas.'}
         acao={
           podeAgendar ? <BotaoLink to={`/consultas/nova?pacienteId=${pacienteId}`} variante="secundario">
-            Agendar consulta
+            Nova consulta
           </BotaoLink> : undefined
         }
       />

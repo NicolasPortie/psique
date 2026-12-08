@@ -47,6 +47,7 @@ const DadosProfissionaisPage = lazy(
 const ContaPage = lazy(() => import('./features/conta/conta-page'));
 const TermosPage = lazy(() => import('./features/legal/termos-page'));
 const PrivacidadePage = lazy(() => import('./features/legal/privacidade-page'));
+const LicencaPage = lazy(() => import('./features/legal/licenca-page'));
 
 async function rotaProtegida({ request }: { request: Request }) {
   if (await restaurarSessao()) return null;
@@ -280,6 +281,13 @@ export const router = createBrowserRouter([
   },
   {
     // Documentos públicos: acessíveis com ou sem sessão, por isso fora dos grupos protegido e público.
+    loader: async ({ request }) => {
+      const implantacao = await obterImplantacao(request.signal);
+      const { pathname } = new URL(request.url);
+      return implantacao.modo === 'Local' && pathname.replace(/\/$/, '') !== '/licenca'
+        ? redirect('/licenca')
+        : implantacao;
+    },
     element: <LayoutLegal />,
     errorElement: <PaginaErro />,
     children: [
@@ -292,6 +300,11 @@ export const router = createBrowserRouter([
         path: '/privacidade',
         handle: { titulo: 'Política de privacidade' },
         element: comSuspense(<PrivacidadePage />),
+      },
+      {
+        path: '/licenca',
+        handle: { titulo: 'Licença MIT' },
+        element: comSuspense(<LicencaPage />),
       },
     ],
   },

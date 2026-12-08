@@ -7,7 +7,7 @@ import { descreverEstado, rotuloDe } from '../../../core/dominio/estado';
 import { formatarHora } from '../../../core/formatacao/datas';
 import { useAgora } from '../../../core/hooks/use-agora';
 import { estadosConsulta, rotulosModalidade } from '../../agenda/agenda.rotulos';
-import { quandoSera } from '../painel.apresentacao';
+import { comecaEmBreve, linkValido, quandoSera } from '../painel.apresentacao';
 import type { PainelConsulta } from '../painel.types';
 
 /** A sessão que vem a seguir, em destaque: quando, quem e o atalho para começar. */
@@ -16,8 +16,8 @@ export function ProximaSessao({ consulta }: { consulta: PainelConsulta }) {
   const inicio = new Date(consulta.inicioEm);
   const fim = new Date(consulta.fimEm);
   const estado = descreverEstado(estadosConsulta, consulta.status);
-  const linkOnline = consulta.linkOnline && /^https?:\/\//i.test(consulta.linkOnline) ? consulta.linkOnline : null;
-  const emBreve = inicio.getTime() - agora.getTime() < 30 * 60_000;
+  const linkOnline = linkValido(consulta);
+  const emBreve = comecaEmBreve(consulta, agora);
 
   return (
     <section aria-labelledby="proxima-sessao-titulo" className="animar-revelar brilho-chegada grid gap-4 rounded-lg border border-accent-line bg-accent-wash p-4 sm:p-5">

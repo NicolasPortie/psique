@@ -508,6 +508,7 @@ public sealed class IntegridadeRelacionalTests(BancoIntegridadeRelacional banco)
     /// <summary>Colunas que o modelo atual grava mas que só existem depois da migração de versionamento de autenticação.</summary>
     private static readonly (string Tabela, string Coluna, string Tipo)[] ColunasPosteriores =
     [
+        ("Usuarios", "CodigoRecuperacaoHash", "nvarchar(128)"),
         ("Usuarios", "PerfilAcessoId", "uniqueidentifier"),
         ("ContasPsicologo", "PerfilProfissionalAdiadoEm", "datetimeoffset"),
         ("Pacientes", "ValorSessao", "decimal(12,2)"),

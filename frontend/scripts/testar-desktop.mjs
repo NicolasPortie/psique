@@ -74,7 +74,7 @@ await abrir('Configurar consultório', async (janela, origem, app) => {
   await janela.getByLabel('E-mail').fill(email);
   await janela.getByLabel('Senha', { exact: true }).fill(senha);
   await janela.getByLabel('Confirmar senha').fill(senha);
-  await janela.getByRole('checkbox').check();
+  assert.equal(await janela.getByRole('checkbox').count(), 0);
   await janela.getByRole('button', { name: 'Configurar consultório' }).click();
   await janela.getByRole('heading', { name: 'Guarde seu código de recuperação' }).waitFor();
   codigo = await janela.getByText(/^(?:[A-Z2-9]{4}-){4}[A-Z2-9]{4}$/).textContent();

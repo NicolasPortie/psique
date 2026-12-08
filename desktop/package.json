@@ -27,7 +27,8 @@
     "files": ["dist/**/*.js", "package.json"],
     "extraResources": [
       { "from": "publish/api", "to": "api" },
-      { "from": "../frontend/dist", "to": "frontend" }
+      { "from": "../frontend/dist", "to": "frontend" },
+      { "from": "../LICENSE", "to": "LICENSE" }
     ],
     "win": { "target": "nsis", "icon": "../frontend/public/icone-512.png" },
     "nsis": {

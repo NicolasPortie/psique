@@ -246,6 +246,7 @@ Ficam de fora, de propósito: a grade semanal da agenda (dado denso, consultado 
 ### Do:
 
 - **Do** usar padrões familiares, rótulos diretos e os quatro estados: carregando, vazio, erro e sucesso.
+- **Do** revisar cada tela contra as dez heurísticas de Nielsen (`docs/04-ux/heuristicas-nielsen.md`): menos coisa para lembrar, decifrar ou desfazer é menos carga cognitiva.
 - **Do** mostrar o estado como marca + texto, em pílula.
 - **Do** agrupar o que importa num painel claro (`Secao painel`, `Painel`), nunca numa grade de cartões iguais.
 - **Do** manter dados administrativos e clínicos visualmente separados e nunca expor conteúdo clínico em listas ou painéis.

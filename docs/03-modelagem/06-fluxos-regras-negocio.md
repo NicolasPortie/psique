@@ -76,7 +76,7 @@ Cancelar a série (`PATCH /consultas/{id}/cancelar-serie`) cancela a consulta es
 
 ## Fechamento do Dia
 
-Consulta que terminou e continua aguardando, agendada ou confirmada está "sem desfecho". O painel (`consultasSemDesfecho`, últimos 60 dias) lista essas sessões para marcar Realizada ou Não compareceu em um toque; sem isso, contagens de sessões, faltas e cobranças ficam erradas.
+Consulta que terminou e continua aguardando, agendada ou confirmada está "sem desfecho". O painel (`consultasSemDesfecho`, últimos 60 dias) lista essas sessões para marcar Realizada ou Não compareceu em um toque; sem isso, contagens de sessões, faltas e cobranças ficam erradas. Realizada e falta encerram a consulta; a única volta é `POST /consultas/{id}/desfazer-realizada`, até 10 minutos depois de marcar realizada: a consulta volta ao estado anterior, a cobrança criada automaticamente pelo desfecho é cancelada se ainda estiver pendente (cobrança manual nunca é tocada) e a API recusa se ela já foi recebida, está em confirmação ou o prazo passou. Falta não se desfaz.
 
 ## Cobranca ao Realizar, Falta e Mensalidade
 

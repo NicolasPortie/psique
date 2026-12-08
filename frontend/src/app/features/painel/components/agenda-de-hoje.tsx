@@ -1,5 +1,6 @@
 import { CalendarPlus } from 'lucide-react';
 import { Fragment, useMemo } from 'react';
+import { Link } from 'react-router';
 
 import { EstadoVazio } from '../../../components/feedback/estados';
 import { BotaoLink } from '../../../components/ui/botao';
@@ -13,6 +14,7 @@ import {
   LinkDaLinha,
   Tabela,
 } from '../../../components/ui/tabela';
+import { usePermissoes } from '../../../core/autenticacao/permissoes';
 import { descreverEstado, rotuloDe } from '../../../core/dominio/estado';
 import { useAgora } from '../../../core/hooks/use-agora';
 import { estadosConsulta, rotulosModalidade } from '../../agenda/agenda.rotulos';
@@ -38,6 +40,7 @@ function MarcadorAgora({ rotulo }: { rotulo: string }) {
 /** Consultas do dia ordenadas por horário, com a linha de "agora" separando o que já passou do que vem. */
 export function AgendaDeHoje({ consultas }: { consultas: ConsultaDoDia[] }) {
   const agora = useAgora();
+  const { acessoClinico } = usePermissoes();
   const minutosAgora = agora.getHours() * 60 + agora.getMinutes();
   const ordenadas = useMemo(
     () => [...consultas].sort((a, b) => minutosDeHorario(a.horarioInicio) - minutosDeHorario(b.horarioInicio)),
@@ -54,7 +57,7 @@ export function AgendaDeHoje({ consultas }: { consultas: ConsultaDoDia[] }) {
           descricao="O dia está livre. Use o tempo para organizar os próximos atendimentos."
           acao={
             <BotaoLink to="/consultas/nova" variante="secundario">
-              Agendar consulta
+              Nova consulta
             </BotaoLink>
           }
         />
@@ -111,7 +114,16 @@ export function AgendaDeHoje({ consultas }: { consultas: ConsultaDoDia[] }) {
                   <EstadoRotulado estado={estado} />
                 </CelulaTabela>
                 <CelulaTabela className="whitespace-nowrap text-right">
-                  {consulta.podeRegistrarSessao ? <span className="text-xs font-medium text-accent-ink">Registrar sessão</span> : null}
+                  {/* Link de verdade, acima do link da linha; só para quem tem acesso clínico. */}
+                  {consulta.podeRegistrarSessao && acessoClinico ? (
+                    <Link
+                      to={`/pacientes/${consulta.pacienteId}/prontuario?consultaId=${consulta.id}`}
+                      className="relative z-10 text-sm font-medium"
+                      aria-label={`Registrar sessão de ${consulta.paciente}`}
+                    >
+                      Registrar sessão
+                    </Link>
+                  ) : null}
                 </CelulaTabela>
               </LinhaTabela>
               {indice === ordenadas.length - 1 && posicaoAgora === ordenadas.length ? <MarcadorAgora rotulo={`Agora · ${horaAtual}`} /> : null}

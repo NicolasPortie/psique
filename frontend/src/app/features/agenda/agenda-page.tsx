@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { CalendarDays, Plus, Settings } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { Aviso } from '../../components/feedback/aviso';
@@ -53,7 +53,8 @@ const legenda = [
 export default function AgendaPage() {
   const [params, setParams] = useSearchParams();
   const largo = useMediaQuery('(min-width: 48rem)');
-  const [mostrarEncerradas, setMostrarEncerradas] = useState(false);
+  // Na URL, como os outros filtros: voltar no navegador desfaz a troca e o link guarda a escolha.
+  const mostrarEncerradas = params.get('encerradas') === '1';
   const visaoDaUrl = params.get('visao') as Visao | null;
   // No celular a agenda é sempre por dia (faixa da semana + lista do dia).
   const visao: Visao = largo && visaoDaUrl && visoes.includes(visaoDaUrl) ? visaoDaUrl : 'semana';
@@ -126,7 +127,15 @@ export default function AgendaPage() {
     const proximos: Record<string, string> = {};
     if (!mesmoDia(dia, new Date())) proximos.data = paraCampoData(dia);
     if (proximaVisao !== 'semana') proximos.visao = proximaVisao;
+    if (mostrarEncerradas) proximos.encerradas = '1';
     setParams(proximos, { replace: true });
+  }
+
+  function alternarEncerradas(mostrar: boolean) {
+    const proximos = new URLSearchParams(params);
+    if (mostrar) proximos.set('encerradas', '1');
+    else proximos.delete('encerradas');
+    setParams(proximos);
   }
 
   function deslocar(sentido: 1 | -1) {
@@ -156,6 +165,7 @@ export default function AgendaPage() {
   }
 
   const semCompromissos = consultas.length === 0 && bloqueios.length === 0;
+  const nomePeriodo = visao === 'mes' ? 'neste mês' : visao === 'dia' ? 'neste dia' : 'nesta semana';
 
   return (
     <Pagina largura="total" className="gap-6">
@@ -206,7 +216,7 @@ export default function AgendaPage() {
             </>
           }
           checked={mostrarEncerradas}
-          onChange={(evento) => setMostrarEncerradas(evento.target.checked)}
+          onChange={(evento) => alternarEncerradas(evento.target.checked)}
           className="items-center"
         />
       </div>
@@ -220,7 +230,7 @@ export default function AgendaPage() {
             </Botao>
           }
         >
-          Não foi possível atualizar esta semana. {mensagemDeErro(consultasQuery.error, '')}
+          Não foi possível atualizar a agenda. {mensagemDeErro(consultasQuery.error, '')}
         </Aviso>
       ) : null}
 
@@ -233,11 +243,14 @@ export default function AgendaPage() {
         </Aviso>
       ) : null}
 
-      {semCompromissos ? (
+      {/* No celular o dia vazio já tem o próprio aviso, com o botão de agendar. */}
+      {semCompromissos && largo ? (
         <Aviso tom="info">
           <span className="inline-flex items-center gap-2">
             <CalendarDays size={16} aria-hidden="true" />
-            Nenhum compromisso nesta semana. Clique em um horário livre para agendar.
+            {visao === 'mes'
+              ? 'Nenhum compromisso neste mês.'
+              : `Nenhum compromisso ${nomePeriodo}. Clique em um horário livre da grade para agendar.`}
           </span>
         </Aviso>
       ) : null}

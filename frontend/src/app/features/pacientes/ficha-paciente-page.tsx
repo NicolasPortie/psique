@@ -56,6 +56,7 @@ export default function FichaPacientePage() {
   const podeFinanceiro = pode('Financeiro');
   const podeAgenda = pode('Agenda');
   const [confirmandoInativacao, setConfirmandoInativacao] = useState(false);
+  const [confirmandoConsentimento, setConfirmandoConsentimento] = useState(false);
 
   const abaDaUrl = params.get('aba') as Aba | null;
   const abaPermitida = abaDaUrl !== 'consultas' || podeAgenda;
@@ -76,8 +77,12 @@ export default function FichaPacientePage() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: pacientesKeys.todos });
       notificar.sucesso('Consentimento registrado.');
+      setConfirmandoConsentimento(false);
     },
-    onError: (erro) => notificar.erro(mensagemDeErro(erro, 'Não foi possível registrar o consentimento.')),
+    onError: (erro) => {
+      notificar.erro(mensagemDeErro(erro, 'Não foi possível registrar o consentimento.'));
+      setConfirmandoConsentimento(false);
+    },
   });
 
   const exportar = useMutation({
@@ -179,7 +184,7 @@ export default function FichaPacientePage() {
             ) : null}
             {podeAgenda && paciente.status === 'Ativo' ? <BotaoLink to={`/consultas/nova?pacienteId=${paciente.id}`} variante="primario">
               <CalendarPlus size={16} aria-hidden="true" />
-              Agendar consulta
+              Nova consulta
             </BotaoLink> : null}
           </>
         }
@@ -207,7 +212,7 @@ export default function FichaPacientePage() {
             <dd className="num text-base font-medium text-ink">{consultas.isPending ? '…' : consultas.error ? 'Indisponível' : resumo.realizadas}</dd>
           </div>
           <div className="grid gap-0.5">
-            <dt className="text-sm text-ink-muted">Faltas</dt>
+            <dt className="text-sm text-ink-muted">Faltas no último ano</dt>
             <dd className="num text-base font-medium text-ink">{consultas.isPending ? '…' : consultas.error ? 'Indisponível' : resumo.faltas}</dd>
           </div>
           </> : null}
@@ -312,7 +317,7 @@ export default function FichaPacientePage() {
                   ) : (
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="text-ink-muted">Ainda não registrado.</span>
-                      <Botao variante="secundario" tamanho="pequeno" carregando={consentir.isPending} onClick={() => consentir.mutate()}>
+                      <Botao variante="secundario" tamanho="pequeno" onClick={() => setConfirmandoConsentimento(true)}>
                         Registrar consentimento
                       </Botao>
                     </span>
@@ -358,6 +363,18 @@ export default function FichaPacientePage() {
         rotuloConfirmar="Inativar"
         carregando={alterarStatus.isPending}
         aoConfirmar={() => alterarStatus.mutate(false)}
+      />
+
+      {/* Prevenção de erro: o registro é definitivo (não há como desfazer) e fica na auditoria. */}
+      <Confirmacao
+        aberto={confirmandoConsentimento}
+        aoMudar={setConfirmandoConsentimento}
+        titulo="Registrar o consentimento?"
+        descricao={`Registre só depois que ${paciente.nomeCompleto}${menor ? ' ou o responsável legal' : ''} concordou com o tratamento dos dados pessoais. A data de hoje fica gravada na ficha e na auditoria, e o registro não pode ser desfeito.`}
+        rotuloConfirmar="Registrar consentimento"
+        rotuloCancelar="Voltar"
+        carregando={consentir.isPending}
+        aoConfirmar={() => consentir.mutate()}
       />
     </Pagina>
   );

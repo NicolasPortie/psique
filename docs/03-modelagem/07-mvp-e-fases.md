@@ -76,10 +76,5 @@ LogsAuditoria
 
 ## Fase 5
 
-- planos SaaS;
-- assinaturas;
-- faturas;
-- modulos por plano;
 - modulos por conta;
-- painel interno administrativo da Psique;
 - metricas operacionais sem exposicao clinica.

@@ -126,6 +126,97 @@ public sealed class ConsultasServiceTests
         Assert.Equal(StatusConsulta.Realizada, (await contexto.Consultas.SingleAsync(x => x.Id == emAndamento.Id)).Status);
     }
 
+    private static AlterarStatusConsultaRequest Marcar(StatusConsulta status) => new() { Status = status };
+
+    [Fact]
+    public async Task DesfazerRealizada_ReabreAConsultaECancelaACobrancaAutomatica()
+    {
+        await using var contexto = CriarContexto();
+        var cenario = await CriarCenarioAsync(contexto);
+        cenario.Paciente.ValorSessao = 200;
+        await contexto.SaveChangesAsync();
+        var consulta = await ConsultaPassadaAsync(contexto, cenario);
+        var service = CriarService(contexto);
+        await service.AlterarStatusAsync(cenario.UsuarioId, cenario.ContaId, consulta.Id, Marcar(StatusConsulta.Realizada), null, null, CancellationToken.None);
+
+        var resposta = await service.DesfazerRealizadaAsync(cenario.UsuarioId, cenario.ContaId, consulta.Id, null, null, CancellationToken.None);
+
+        Assert.Equal(StatusConsulta.Confirmada, resposta.Status);
+        Assert.Equal(StatusPagamento.Cancelado, (await contexto.Pagamentos.SingleAsync(x => x.ConsultaId == consulta.Id)).Status);
+        Assert.True(await contexto.LogsAuditoria.AnyAsync(x => x.TipoAcao == "DesfechoConsultaDesfeito" && x.EntidadeId == consulta.Id));
+        // Reaberta, a consulta pode ser marcada de novo, e a nova cobrança não duplica a cancelada.
+        await service.AlterarStatusAsync(cenario.UsuarioId, cenario.ContaId, consulta.Id, Marcar(StatusConsulta.NaoCompareceu), null, null, CancellationToken.None);
+        Assert.Equal(StatusConsulta.NaoCompareceu, (await contexto.Consultas.SingleAsync(x => x.Id == consulta.Id)).Status);
+    }
+
+    [Fact]
+    public async Task DesfazerRealizada_NaoTocaEmCobrancaManual()
+    {
+        await using var contexto = CriarContexto();
+        var cenario = await CriarCenarioAsync(contexto);
+        cenario.Paciente.ValorSessao = 200;
+        await contexto.SaveChangesAsync();
+        var consulta = await ConsultaPassadaAsync(contexto, cenario);
+        var manual = new Pagamento { Id = Guid.NewGuid(), ContaPsicologoId = cenario.ContaId, PacienteId = cenario.Paciente.Id, ConsultaId = consulta.Id, Valor = 150, Status = StatusPagamento.Pendente };
+        contexto.Pagamentos.Add(manual);
+        await contexto.SaveChangesAsync();
+        var service = CriarService(contexto);
+        await service.AlterarStatusAsync(cenario.UsuarioId, cenario.ContaId, consulta.Id, Marcar(StatusConsulta.Realizada), null, null, CancellationToken.None);
+
+        await service.DesfazerRealizadaAsync(cenario.UsuarioId, cenario.ContaId, consulta.Id, null, null, CancellationToken.None);
+
+        Assert.Equal(StatusPagamento.Pendente, (await contexto.Pagamentos.SingleAsync(x => x.Id == manual.Id)).Status);
+    }
+
+    [Fact]
+    public async Task DesfazerRealizada_RecusaQuandoACobrancaJaFoiRecebida()
+    {
+        await using var contexto = CriarContexto();
+        var cenario = await CriarCenarioAsync(contexto);
+        cenario.Paciente.ValorSessao = 200;
+        await contexto.SaveChangesAsync();
+        var consulta = await ConsultaPassadaAsync(contexto, cenario);
+        var service = CriarService(contexto);
+        await service.AlterarStatusAsync(cenario.UsuarioId, cenario.ContaId, consulta.Id, Marcar(StatusConsulta.Realizada), null, null, CancellationToken.None);
+        var pagamento = await contexto.Pagamentos.SingleAsync(x => x.ConsultaId == consulta.Id);
+        pagamento.Status = StatusPagamento.Pago;
+        await contexto.SaveChangesAsync();
+
+        var erro = await Assert.ThrowsAsync<RegraNegocioException>(() => service.DesfazerRealizadaAsync(cenario.UsuarioId, cenario.ContaId, consulta.Id, null, null, CancellationToken.None));
+
+        Assert.Equal(422, erro.StatusCode);
+        Assert.Equal(StatusConsulta.Realizada, (await contexto.Consultas.SingleAsync(x => x.Id == consulta.Id)).Status);
+        Assert.Equal(StatusPagamento.Pago, (await contexto.Pagamentos.SingleAsync(x => x.Id == pagamento.Id)).Status);
+    }
+
+    [Fact]
+    public async Task DesfazerRealizada_RecusaDepoisDaJanela()
+    {
+        await using var contexto = CriarContexto();
+        var cenario = await CriarCenarioAsync(contexto);
+        var consulta = await ConsultaPassadaAsync(contexto, cenario);
+        var service = CriarService(contexto);
+        await service.AlterarStatusAsync(cenario.UsuarioId, cenario.ContaId, consulta.Id, Marcar(StatusConsulta.Realizada), null, null, CancellationToken.None);
+        var historico = await contexto.HistoricosConsulta.SingleAsync(x => x.ConsultaId == consulta.Id && x.StatusNovo == StatusConsulta.Realizada);
+        historico.CriadoEm = DateTimeOffset.UtcNow - ConsultasService.JanelaDesfazerRealizada - TimeSpan.FromMinutes(1);
+        await contexto.SaveChangesAsync();
+
+        var erro = await Assert.ThrowsAsync<RegraNegocioException>(() => service.DesfazerRealizadaAsync(cenario.UsuarioId, cenario.ContaId, consulta.Id, null, null, CancellationToken.None));
+
+        Assert.Equal(422, erro.StatusCode);
+        Assert.Equal(StatusConsulta.Realizada, (await contexto.Consultas.SingleAsync(x => x.Id == consulta.Id)).Status);
+    }
+
+    [Fact]
+    public async Task DesfazerRealizada_RecusaConsultaQueNaoEstaRealizada()
+    {
+        await using var contexto = CriarContexto();
+        var cenario = await CriarCenarioAsync(contexto);
+        var consulta = await ConsultaPassadaAsync(contexto, cenario);
+        var erro = await Assert.ThrowsAsync<RegraNegocioException>(() => CriarService(contexto).DesfazerRealizadaAsync(cenario.UsuarioId, cenario.ContaId, consulta.Id, null, null, CancellationToken.None));
+        Assert.Equal(422, erro.StatusCode);
+    }
+
     [Fact]
     public async Task GerarMensalidades_CriaUmaPorMensalistaENaoDuplica()
     {
@@ -520,7 +611,7 @@ public sealed class ConsultasServiceTests
             Options.Create(new EmailConfiguracao { Ativo = false }),
             new NotificacoesService(contexto, autorizacao),
             new ProtecaoFakeConsultas());
-        return new(contexto, autorizacao, new AuditoriaCaptura(), lembretes);
+        return new(contexto, autorizacao, new AuditoriaCaptura(contexto), lembretes);
     }
 
     [Fact]
@@ -630,12 +721,14 @@ public sealed class ConsultasServiceTests
 
     private sealed record Cenario(Guid ContaId, Guid UsuarioId, Paciente Paciente, TipoAtendimento Tipo);
 
-    private sealed class AuditoriaCaptura : IAuditoriaService
+    /// <summary>Descarta a auditoria; com contexto, grava só a ação e a entidade, para os testes que dependem do registro.</summary>
+    private sealed class AuditoriaCaptura(AppDbContext? contexto = null) : IAuditoriaService
     {
         public void Registrar(Guid contaPsicologoId, Guid? usuarioId, string tipoAcao, string entidade,
             Guid? entidadeId, string descricao, object? dadosAntes = null, object? dadosDepois = null,
             string? ip = null, string? userAgent = null)
         {
+            contexto?.LogsAuditoria.Add(new() { Id = Guid.NewGuid(), ContaPsicologoId = contaPsicologoId, UsuarioId = usuarioId, TipoAcao = tipoAcao, Entidade = entidade, EntidadeId = entidadeId, Descricao = descricao });
         }
     }
 

@@ -21,6 +21,7 @@ export interface PainelResumo {
     modalidade: string;
     status: string;
     podeRegistrarSessao: boolean;
+    pacienteId: string;
   }>;
   visaoSemana: Array<{ data: string; rotulo: string; consultas: number }>;
   prioridades: Array<{ titulo: string; mensagem: string; tom: 'alerta' | 'erro' | 'atencao' | 'neutro' | 'ok'; rota: string; acao: string }>;

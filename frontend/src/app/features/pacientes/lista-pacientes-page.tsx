@@ -199,7 +199,7 @@ export default function ListaPacientesPage() {
                         rotulo={`Ações de ${paciente.nomeCompleto}`}
                         className="relative z-10"
                         itens={[
-                          { rotulo: 'Agendar consulta', para: `/consultas/nova?pacienteId=${paciente.id}` },
+                          { rotulo: 'Nova consulta', para: `/consultas/nova?pacienteId=${paciente.id}` },
                           { rotulo: 'Editar cadastro', para: `/pacientes/${paciente.id}/editar` },
                           ...(paciente.status === 'Arquivado'
                             ? []

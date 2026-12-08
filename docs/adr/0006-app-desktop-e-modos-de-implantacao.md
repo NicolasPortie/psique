@@ -46,6 +46,10 @@ quando reabre o aplicativo.
 
 ### Primeiro acesso
 
+O app desktop é open source, distribuído sob a licença MIT. O primeiro acesso
+pede e-mail e senha e não exige nem registra aceite de termos de serviço.
+A licença fica disponível no aplicativo e acompanha a distribuição.
+
 Sem e-mail, a primeira conta é criada pela tela de primeiro acesso. A API só
 aceita o pedido quando todas as condições abaixo valem. A rota retorna 404 no
 modo Hospedado ou com um token incorreto. Com token correto e consultório já

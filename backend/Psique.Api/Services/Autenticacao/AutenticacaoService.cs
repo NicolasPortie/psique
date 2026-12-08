@@ -66,7 +66,8 @@ public sealed class AutenticacaoService(
             throw new RegraNegocioException("Já existe uma conta associada a este e-mail.");
         }
 
-        var usuario = await GravarNovaContaAsync(email, request.Senha, null, "Conta profissional criada.", cancellationToken);
+        var usuario = await GravarNovaContaAsync(
+            email, request.Senha, null, _seguranca.VersaoTermosUso, "Conta profissional criada.", cancellationToken);
 
         await estadoAutenticacao.RegistrarTentativaLoginAsync(
             identificadorCadastro,
@@ -112,6 +113,7 @@ public sealed class AutenticacaoService(
             NormalizarEmail(request.Email),
             request.Senha,
             protecaoDados.HashToken(NormalizarCodigoRecuperacao(codigoRecuperacao)),
+            null,
             "Consultório configurado no primeiro acesso do app desktop.",
             cancellationToken);
 
@@ -183,6 +185,7 @@ public sealed class AutenticacaoService(
         string email,
         string senha,
         string? codigoRecuperacaoHash,
+        string? versaoTermosAceitos,
         string descricaoAuditoria,
         CancellationToken cancellationToken)
     {
@@ -201,8 +204,8 @@ public sealed class AutenticacaoService(
             Email = email,
             Perfil = PerfilUsuario.Psicologo,
             Status = StatusUsuario.Ativo,
-            TermosAceitosEm = DateTimeOffset.UtcNow,
-            VersaoTermosAceitos = _seguranca.VersaoTermosUso,
+            TermosAceitosEm = versaoTermosAceitos is null ? null : DateTimeOffset.UtcNow,
+            VersaoTermosAceitos = versaoTermosAceitos,
             CodigoRecuperacaoHash = codigoRecuperacaoHash
         };
         usuario.SenhaHash = passwordHasher.HashPassword(usuario, senha);

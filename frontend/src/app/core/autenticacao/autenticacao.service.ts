@@ -95,7 +95,7 @@ export async function obterImplantacao(signal: AbortSignal) {
   return dados;
 }
 
-export async function configurarPrimeiroAcesso(body: Omit<CriarContaRequest, 'tokenEmail'> & { tokenInstalacao: string }) {
+export async function configurarPrimeiroAcesso(body: { email: string; senha: string; tokenInstalacao: string }) {
   const contexto = iniciarTrocaDeAcesso();
   const resposta = await requisicaoPublica<RespostaApi<{ autenticacao: AutenticacaoResponse; codigoRecuperacao: string }>>(
     '/autenticacao/primeiro-acesso', { method: 'POST', body },

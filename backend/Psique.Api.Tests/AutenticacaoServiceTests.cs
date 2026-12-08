@@ -375,7 +375,7 @@ public sealed class AutenticacaoServiceTests
         Assert.True((await service.ObterImplantacaoAsync(default)).PrimeiroAcesso);
         var pedido = new PrimeiroAcessoRequest
         {
-            Email = "local@psique.test", Senha = "senha-inicial", AceitouTermos = true, TokenInstalacao = token
+            Email = "local@psique.test", Senha = "senha-inicial", TokenInstalacao = token
         };
         var negado = await Assert.ThrowsAsync<RegraNegocioException>(() => service.ConfigurarPrimeiroAcessoAsync(
             new() { Email = pedido.Email, Senha = pedido.Senha, TokenInstalacao = new string('b', 64) }, default));
@@ -394,6 +394,8 @@ public sealed class AutenticacaoServiceTests
         await Assert.ThrowsAsync<RegraNegocioException>(() => service.RecuperarAcessoLocalAsync(recuperacao, "127.0.0.1", default));
         await Assert.ThrowsAsync<RegraNegocioException>(() => service.RenovarTokenAsync(acesso.Autenticacao.RefreshToken, default));
         var usuario = await db.Usuarios.SingleAsync();
+        Assert.Null(usuario.TermosAceitosEm);
+        Assert.Null(usuario.VersaoTermosAceitos);
         Assert.Equal(PasswordVerificationResult.Success,
             hasher.VerifyHashedPassword(usuario, usuario.SenhaHash, recuperacao.NovaSenha));
     }
@@ -417,7 +419,7 @@ public sealed class AutenticacaoServiceTests
             {
                 return await service.ConfigurarPrimeiroAcessoAsync(new()
                 {
-                    Email = "concorrente@psique.test", Senha = "senha-inicial", AceitouTermos = true, TokenInstalacao = token
+                    Email = "concorrente@psique.test", Senha = "senha-inicial", TokenInstalacao = token
                 }, default);
             }
             catch (RegraNegocioException erro) when (erro.StatusCode == 409) { return null; }

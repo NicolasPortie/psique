@@ -12,6 +12,9 @@ recuperação em um lugar seguro. Para redefinir a senha, use **Esqueci minha
 senha** e informe o e-mail e o código. A recuperação encerra as sessões
 anteriores e entrega um código que substitui o anterior.
 
+A Psique é distribuída sob a [licença MIT](../../LICENSE). Ela pode ser
+consultada no rodapé da tela de acesso, sem exigir aceite.
+
 O banco `PsiqueDesktop` pertence à instância `MSSQLLocalDB` do usuário do Windows.
 Os segredos e o chaveiro ficam em `%APPDATA%\Psique\consultorio`, protegidos pela
 conta do Windows. Instale versões novas sobre a mesma conta e mantenha essa

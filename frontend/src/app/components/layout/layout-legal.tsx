@@ -1,17 +1,21 @@
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLoaderData } from 'react-router';
 
+import type { Implantacao } from '../../core/autenticacao/autenticacao.service';
 import { useTituloRota } from '../../core/use-titulo-rota';
 import { cn } from '../ui/cn';
 import { Marca } from './marca';
 
-const documentos = [
+const documentosHospedados = [
   { para: '/termos', rotulo: 'Termos de uso' },
   { para: '/privacidade', rotulo: 'Política de privacidade' },
 ];
+const documentosLocais = [{ para: '/licenca', rotulo: 'Licença MIT' }];
 
-/** Moldura dos documentos públicos (termos e privacidade): legível sem login e sem o shell do app. */
+/** Moldura dos documentos públicos, acessíveis sem login. */
 export function LayoutLegal() {
   useTituloRota();
+  const { modo } = useLoaderData<Implantacao>();
+  const documentos = modo === 'Local' ? documentosLocais : documentosHospedados;
   return (
     <div className="min-h-dvh bg-paper">
       <header className="border-b border-line">

@@ -39,6 +39,8 @@ using Microsoft.IdentityModel.Tokens;
 using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
+var secaoImplantacao = builder.Configuration.GetSection(ImplantacaoConfiguracao.Secao);
+var implantacao = secaoImplantacao.Get<ImplantacaoConfiguracao>() ?? new();
 
 builder.Services
     .AddOptions<JwtConfiguracao>()
@@ -74,17 +76,15 @@ builder.Services
             configuracao.DuracaoTokenRecuperacaoMinutos > 0,
         "Os limites e tempos de segurança devem ser maiores que zero.")
     .Validate(
-        configuracao => !string.IsNullOrWhiteSpace(configuracao.VersaoTermosUso),
-        "A versão dos termos de uso e obrigatória.")
+        configuracao => implantacao.EhLocal || !string.IsNullOrWhiteSpace(configuracao.VersaoTermosUso),
+        "A versão dos termos de uso é obrigatória.")
     .ValidateOnStart();
 
 builder.Services.Configure<RedisConfiguracao>(
     builder.Configuration.GetSection(RedisConfiguracao.Secao));
 builder.Services.Configure<EmailConfiguracao>(
     builder.Configuration.GetSection(EmailConfiguracao.Secao));
-builder.Services.Configure<ImplantacaoConfiguracao>(
-    builder.Configuration.GetSection(ImplantacaoConfiguracao.Secao));
-var implantacao = builder.Configuration.GetSection(ImplantacaoConfiguracao.Secao).Get<ImplantacaoConfiguracao>() ?? new();
+builder.Services.Configure<ImplantacaoConfiguracao>(secaoImplantacao);
 if (implantacao.EhLocal && builder.Environment.IsDevelopment())
     throw new InvalidOperationException("O modo Local não roda como Development: os atalhos de desenvolvimento não valem no app do consultório.");
 

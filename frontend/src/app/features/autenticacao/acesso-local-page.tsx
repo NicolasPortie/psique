@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import { Aviso } from '../../components/feedback/aviso';
 import { Botao, BotaoLink } from '../../components/ui/botao';
-import { Campo, Entrada, OpcaoMarcavel } from '../../components/ui/campo';
+import { Campo, Entrada } from '../../components/ui/campo';
 import { ErroApi } from '../../core/api/resposta-api';
 import { configurarPrimeiroAcesso, recuperarAcessoLocal } from '../../core/autenticacao/autenticacao.service';
 import { mensagemDeErro } from '../../core/erros/mensagem-de-erro';
@@ -26,13 +26,10 @@ function criarSchema(configuracao: boolean) {
     email,
     senha,
     confirmacao: z.string(),
-    aceitouTermos: z.boolean(),
     codigoRecuperacao: z.string().trim(),
   }).superRefine((dados, contexto) => {
     if (dados.senha !== dados.confirmacao)
       contexto.addIssue({ code: 'custom', path: ['confirmacao'], message: 'As senhas não coincidem.' });
-    if (configuracao && !dados.aceitouTermos)
-      contexto.addIssue({ code: 'custom', path: ['aceitouTermos'], message: 'Aceite os termos para continuar.' });
     if (!configuracao && !codigo.test(dados.codigoRecuperacao))
       contexto.addIssue({ code: 'custom', path: ['codigoRecuperacao'], message: 'Informe o código de recuperação de 20 caracteres.' });
   });
@@ -64,7 +61,7 @@ export default function AcessoLocalPage({ etapa }: { etapa: 'configuracao' | 're
   const [novoCodigo, setNovoCodigo] = useState('');
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<Formulario>({
     resolver: zodResolver(criarSchema(configuracao)),
-    defaultValues: { email: '', senha: '', confirmacao: '', aceitouTermos: false, codigoRecuperacao: '' },
+    defaultValues: { email: '', senha: '', confirmacao: '', codigoRecuperacao: '' },
   });
 
   async function enviar(dados: Formulario) {
@@ -74,7 +71,7 @@ export default function AcessoLocalPage({ etapa }: { etapa: 'configuracao' | 're
         const tokenInstalacao = await window.psiqueDesktop?.obterTokenInstalacao();
         if (!tokenInstalacao) throw new Error('Feche esta janela e abra a Psique pelo aplicativo instalado no Windows.');
         setNovoCodigo(await configurarPrimeiroAcesso({
-          email: dados.email, senha: dados.senha, aceitouTermos: dados.aceitouTermos, tokenInstalacao,
+          email: dados.email, senha: dados.senha, tokenInstalacao,
         }));
       } else {
         setNovoCodigo(await recuperarAcessoLocal({
@@ -108,22 +105,12 @@ export default function AcessoLocalPage({ etapa }: { etapa: 'configuracao' | 're
             <Entrada autoComplete="off" spellCheck={false} maxLength={24} {...register('codigoRecuperacao')} />
           </Campo>
         )}
-        <Campo rotulo={configuracao ? 'Senha' : 'Nova senha'} dica="Pelo menos 8 caracteres." erro={errors.senha?.message}>
+        <Campo rotulo={configuracao ? 'Senha' : 'Nova senha'} dica="Pelo menos 8 caracteres." dicaAbaixo erro={errors.senha?.message}>
           <Entrada type="password" autoComplete="new-password" {...register('senha')} />
         </Campo>
         <Campo rotulo="Confirmar senha" erro={errors.confirmacao?.message}>
           <Entrada type="password" autoComplete="new-password" {...register('confirmacao')} />
         </Campo>
-        {configuracao && (
-          <div className="grid gap-2">
-            <OpcaoMarcavel
-              rotulo={<span>Aceito os <Link to="/termos">termos de uso</Link> e li a <Link to="/privacidade">política de privacidade</Link>.</span>}
-              {...register('aceitouTermos')}
-              aria-invalid={Boolean(errors.aceitouTermos)}
-            />
-            {errors.aceitouTermos?.message && <Aviso tom="perigo">{errors.aceitouTermos.message}</Aviso>}
-          </div>
-        )}
         {erroApi && <Aviso tom="perigo">{erroApi}</Aviso>}
         {!jaConfigurado && (
           <Botao type="submit" variante="primario" tamanho="grande" carregando={isSubmitting}>

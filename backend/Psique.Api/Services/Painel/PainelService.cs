@@ -74,7 +74,8 @@ public sealed class PainelService(AppDbContext dbContext, TimeProvider? relogio 
                 consulta.TipoAtendimento.Nome,
                 consulta.Modalidade.ToString(),
                 consulta.Status.ToString(),
-                consulta.Status == StatusConsulta.Realizada))
+                consulta.Status == StatusConsulta.Realizada,
+                consulta.PacienteId))
             .ToListAsync(cancellationToken);
 
         // "Ainda por vir": em aberto e sem ter terminado. Só o status não basta: à noite, a consulta da manhã

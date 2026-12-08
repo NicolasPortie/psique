@@ -15,6 +15,7 @@ import { ContextoCampo, useCampo } from './campo-contexto';
 interface CampoProps {
   rotulo: string;
   dica?: string;
+  dicaAbaixo?: boolean;
   erro?: string;
   opcional?: boolean;
   /** Mantém o rótulo para leitores de tela, mas o oculta visualmente (ex.: campo de busca). */
@@ -28,14 +29,19 @@ interface CampoProps {
 }
 
 /**
- * Rótulo + dica + controle + erro, ligados por ids. O controle filho (Entrada,
+ * Rótulo, controle, dica e erro ligados por ids. O controle filho (Entrada,
  * Selecao, AreaTexto) herda id, aria-invalid e aria-describedby do contexto.
  */
-export function Campo({ rotulo, dica, erro, opcional, rotuloOculto, acaoRotulo, grupo, className, children }: CampoProps) {
+export function Campo({ rotulo, dica, dicaAbaixo, erro, opcional, rotuloOculto, acaoRotulo, grupo, className, children }: CampoProps) {
   const id = useId();
   const dicaId = dica ? `${id}-dica` : undefined;
   const erroId = erro ? `${id}-erro` : undefined;
   const descricao = [dicaId, erroId].filter(Boolean).join(' ') || undefined;
+  const textoDica = dica ? (
+    <p id={dicaId} className="-mt-0.5 text-xs text-ink-muted">
+      {dica}
+    </p>
+  ) : null;
 
   return (
     <ContextoCampo value={{ id, invalido: Boolean(erro), descricao }}>
@@ -58,12 +64,9 @@ export function Campo({ rotulo, dica, erro, opcional, rotuloOculto, acaoRotulo, 
           )}
           {acaoRotulo}
         </div>
-        {dica ? (
-          <p id={dicaId} className="-mt-0.5 text-xs text-ink-muted">
-            {dica}
-          </p>
-        ) : null}
+        {!dicaAbaixo && textoDica}
         {children}
+        {dicaAbaixo && textoDica}
         {erro ? (
           <p id={erroId} role="alert" className="animar-surgir flex items-start gap-1.5 text-xs text-danger-ink">
             <CircleAlert size={14} className="mt-px shrink-0" aria-hidden="true" />

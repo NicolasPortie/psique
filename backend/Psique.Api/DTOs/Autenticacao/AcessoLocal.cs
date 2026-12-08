@@ -12,9 +12,6 @@ public sealed class PrimeiroAcessoRequest
 
     [Required, MinLength(8), MaxLength(200)]
     public string Senha { get; init; } = string.Empty;
-
-    [Range(typeof(bool), "true", "true", ErrorMessage = "É necessário aceitar os termos.")]
-    public bool AceitouTermos { get; init; }
 }
 
 public sealed class RecuperarAcessoLocalRequest

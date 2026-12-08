@@ -5,7 +5,7 @@
 ![.NET 10](https://img.shields.io/badge/.NET-10-512bd4)
 ![React 19](https://img.shields.io/badge/React-19-149eca)
 
-Aplicação de gestão para consultórios de psicólogos autônomos. Organiza pacientes,
+Aplicativo de código aberto para consultórios de psicólogos autônomos. Organiza pacientes,
 agenda, consultas, prontuário e pagamentos, com separação entre acesso administrativo
 e clínico e isolamento dos dados por conta.
 
@@ -214,10 +214,10 @@ Há telas e contratos para pacientes, consultas e remarcação, configuração d
 agenda, sessões e evoluções, pagamentos manuais, lista de espera, lembretes,
 modelos de mensagem, documentos, relatórios, equipe, auditoria e WhatsApp Bridge.
 As configurações ficam reunidas em `/configuracoes`, inclusive Conta e segurança, onde
-o usuário troca a senha (as demais sessões são encerradas). O cadastro leva aos termos de uso
-(`/termos`) e à política de privacidade (`/privacidade`), públicos e versionados. Esses textos
-descrevem o que o sistema faz hoje e são um ponto de partida: **revise com assessoria jurídica
-e defina o canal de contato antes de operar comercialmente.**
+o usuário troca a senha (as demais sessões são encerradas). No app Windows, o primeiro
+acesso pede e-mail e senha, e a [licença MIT](LICENSE) fica disponível no rodapé.
+Na instalação em servidor próprio, o cadastro usa os documentos versionados do modo
+Hospedado. Quem opera o servidor pode adaptar esses textos à sua instalação.
 E-mail exige SMTP configurado; WhatsApp exige Bridge externo para entrega.
 O transporte implementado é Evolution API v2. Sem uma instância conectada, o
 sistema não simula envio. Consulte o [guia da integração](docs/05-operacao/WHATSAPP_EVOLUTION.md).
@@ -229,8 +229,7 @@ no servidor; `store:false` não significa retenção zero no provedor, e nenhuma
 homologada. Detalhes em [chatbot](docs/03-modelagem/05-whatsapp-chatbot.md) e
 [segurança](docs/03-modelagem/04-seguranca-privacidade.md).
 
-Planos comerciais, cobrança SaaS, portal do paciente e integrações financeiras
-pertencem às fases futuras descritas em [MVP e fases](docs/03-modelagem/07-mvp-e-fases.md).
+O portal do paciente e as integrações financeiras estão fora da versão atual.
 
 ## Demonstração
 
